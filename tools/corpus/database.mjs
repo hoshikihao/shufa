@@ -15,7 +15,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;');
   db.exec(readFileSync(new URL('../../worker/schema.sql', import.meta.url), 'utf8'));
-  const insert = db.prepare('INSERT INTO poems VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  const insert = db.prepare('INSERT INTO poems VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
   const fts = db.prepare('INSERT INTO poem_search(rowid,title,author,body) VALUES(?,?,?,?)');
   const occurrence = db.prepare('INSERT INTO occurrences VALUES(?,?,?,?,?,?,?,?,?,?)');
   const member = db.prepare('INSERT OR IGNORE INTO members VALUES(?,?)');
@@ -40,7 +40,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
         compressedBytes += packed.length;
         const group = hash(json(original.map(normalizeQuery))).slice(0, 32); groups.add(group);
         const isMissing = !original[2].trim(); if (isMissing) missing++;
-        insert.run(n, id, group, p.title, p.author, simple.title === p.title ? null : simple.title, simple.author === p.author ? null : simple.author,
+        insert.run(n, id, p.title, p.author, simple.title === p.title ? null : simple.title, simple.author === p.author ? null : simple.author,
           trad.title === p.title ? null : trad.title, trad.author === p.author ? null : trad.author, p.dynasty || '',
           [...original[2].matchAll(/\p{Script=Han}/gu)].length, packed, Number(isMissing));
         fts.run(n, ...original.map(searchTokens));
@@ -63,7 +63,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
     }
     db.exec('COMMIT');
     db.exec('UPDATE collections SET count=(SELECT count(*) FROM members WHERE members.collection=collections.id);');
-    const report = { source_commit: SOURCE_COMMIT, converter: CONVERTER_VERSION, schema: 1, normalization: 2, records: seen.size, occurrences, duplicates: occurrences - seen.size,
+    const report = { source_commit: SOURCE_COMMIT, converter: CONVERTER_VERSION, schema: 2, normalization: 2, records: seen.size, occurrences, duplicates: occurrences - seen.size,
       normalized_groups: groups.size, missing, compressed_bytes: compressedBytes, featured_commit: featuredCommit,
       featured_sha: sourceFiles['site/data/anthology.json']?.sha || '' };
     report.dynasties = db.prepare("SELECT DISTINCT dynasty FROM poems WHERE dynasty<>'' ORDER BY dynasty").all().map((p) => p.dynasty);

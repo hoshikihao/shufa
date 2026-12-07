@@ -82,3 +82,19 @@ test('重建顺序改变时分页版本失效，但诗文标识保持稳定', ()
   assert.deepEqual(first.db.prepare('SELECT id FROM poems ORDER BY id').all(), second.db.prepare('SELECT id FROM poems ORDER BY id').all());
   first.db.close(); second.db.close();
 });
+
+test('精简存储保留原文版本和短语位置，不保存未使用的分组与词数', () => {
+  const entries = normalizeFile('全唐诗/poet.tang.0.json', [
+    { title: '甲', author: '李白', paragraphs: ['明月松間照。', '清泉石上流。'] },
+    { title: '乙', author: '李白', paragraphs: ['明月照松間。'] }
+  ]);
+  const { db, report } = buildCorpus(':memory:', entries);
+  assert.equal(report.schema, 2);
+  assert.equal(report.records, 2);
+  assert.ok(!db.prepare('PRAGMA table_info(poems)').all().some((c) => c.name === 'group_id'));
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='poem_search_docsize'").get().n, 0);
+  assert.deepEqual(db.prepare('SELECT rowid FROM poem_search WHERE poem_search MATCH ? AND rowid>? ORDER BY rowid LIMIT 12')
+    .all('"' + searchTokens('明月松间照') + '"', 0).map((p) => p.rowid), [1]);
+  assert.equal(db.prepare('SELECT count(*) n FROM poem_search WHERE poem_search MATCH ?').get('"' + searchTokens('李白') + '"').n, 2);
+  db.close();
+});

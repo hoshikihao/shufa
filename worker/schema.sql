@@ -1,5 +1,5 @@
 CREATE TABLE poems (
-  n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, group_id TEXT NOT NULL,
+  n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL, author TEXT NOT NULL, ts TEXT, ats TEXT, tt TEXT, att TEXT,
   dynasty TEXT NOT NULL, count INTEGER NOT NULL, body_blob BLOB NOT NULL, missing INTEGER NOT NULL
 );
@@ -16,5 +16,5 @@ CREATE TABLE occurrences (
 CREATE INDEX occurrences_poem ON occurrences(poem,n);
 CREATE TABLE members (collection TEXT NOT NULL,poem INTEGER NOT NULL,PRIMARY KEY(collection,poem)) WITHOUT ROWID;
 CREATE TABLE aliases (id TEXT PRIMARY KEY,poem INTEGER NOT NULL) WITHOUT ROWID;
-CREATE VIRTUAL TABLE poem_search USING fts5(title,author,body,content='',tokenize='unicode61');
+CREATE VIRTUAL TABLE poem_search USING fts5(title,author,body,content='',columnsize=0,tokenize='unicode61');
 CREATE TABLE corpus_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;
