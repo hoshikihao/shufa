@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星树书房 · 自写诗文</title>
+<meta name="description" content="写下自己的诗文，选一张素笺或乌丝栏，排成小楷并下载。文字和作品只留在你的浏览器。">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="css/fonts.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/base.css">
+<style>
+main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 112px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px; }
+.form { flex: 1 1 300px; max-width: 420px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.back { font-size: 14px; letter-spacing: .15em; text-decoration: none; color: var(--muted); }
+h1 { margin: 0; font-size: 34px; font-weight: 400; letter-spacing: .3em; }
+.note { margin: 8px 0 0; font-size: 13px; line-height: 1.8; letter-spacing: .08em; color: var(--muted); }
+.note a { color: inherit; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+legend { margin-bottom: 12px; padding: 0; font-size: 14px; letter-spacing: .2em; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.row > label { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; letter-spacing: .15em; }
+.field { display: flex; flex-direction: column; gap: 8px; font-size: 14px; letter-spacing: .2em; color: var(--muted); }
+.field input, .field textarea { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 0; padding: 12px; background: #f8f4ea; color: var(--ink); font: inherit; font-size: 17px; line-height: 1.8; letter-spacing: .1em; }
+.field textarea { min-height: 220px; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.actions button { background: none; }
+.actions button:disabled { opacity: .45; }
+#retry { border: none; border-bottom: 1px solid var(--ink); min-height: 44px; padding: 8px 0; font-size: 14px; }
+#status { margin: 0; min-height: 1.8em; font-size: 13px; line-height: 1.8; letter-spacing: .1em; color: var(--accent); }
+.preview { flex: 1 1 440px; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+canvas { display: block; max-width: 100%; max-height: 78vh; width: auto; height: auto; box-shadow: 0 18px 40px rgba(35,33,29,.12), 0 0 0 1px rgba(80,66,48,.18); }
+figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
+@media (min-width: 1000px) { .preview { position: sticky; top: 24px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="site-header">
+    <a class="logo" href="index.html" aria-label="星树书房 首页"><img src="assets/logo.png" alt=""></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a class="on" href="poems.html">诗文</a>
+      <a href="works.html">我的</a>
+      <a class="x" href="https://x.com/hoshikihao" target="_blank" rel="noopener" aria-label="星树浩的 X（@hoshikihao）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <section class="form" aria-labelledby="heading">
+      <a class="back" href="poems.html">← 返回选诗文</a>
+      <div>
+        <h1 id="heading">自写一篇</h1>
+        <p class="note">写一首诗，也可以写一段想说的话。文字和作品只留在你的浏览器。</p>
+      </div>
+      <fieldset>
+        <legend>字库</legend>
+        <div class="row">
+          <label><input type="radio" name="edition" value="trad" checked> 繁體</label>
+          <label><input type="radio" name="edition" value="simp"> 简体</label>
+        </div>
+        <p class="note">请选择与正文繁简对应的字库。</p>
+      </fieldset>
+      <fieldset>
+        <legend>纸样</legend>
+        <div class="row">
+          <label><input type="radio" name="style" value="clean" checked> 素笺</label>
+          <label><input type="radio" name="style" value="zhalan"> 乌丝栏</label>
+        </div>
+      </fieldset>
+      <label class="field">题目<input id="title" type="text" maxlength="80" value="靜夜思"></label>
+      <label class="field">作者<input id="author" type="text" maxlength="40" value="李白"></label>
+      <label class="field">正文<textarea id="text" maxlength="2000">床前明月光，疑是地上霜。
+舉頭望明月，低頭思故鄉。</textarea><span class="note">换行即换列，最多 2000 字。</span></label>
+      <label class="field">每列字数<input id="rows" type="number" min="3" max="40" step="1" placeholder="留空自动排版"></label>
+      <div class="row"><label><input id="strip" type="checkbox" checked> 去掉标点</label></div>
+      <div class="actions">
+        <button id="download" class="btn-line" type="button" disabled>下载作品</button>
+        <button id="retry" type="button" hidden>重新载入字体</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="note">字体：<a href="https://dvbs2000.github.io/liuchunlin-shufa/" target="_blank" rel="noopener">刘春霖 AI 小楷书房</a> · 个人非商用免费。</p>
+    </section>
+    <figure class="preview">
+      <canvas id="sheet" width="800" height="1000" role="img" aria-label="自写诗文预览"></canvas>
+      <figcaption>从右往左，自上而下</figcaption>
+    </figure>
+  </main>
+</div>
+<script type="module" src="js/page-writer.js"></script>
+</body>
+</html>

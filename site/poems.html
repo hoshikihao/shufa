@@ -40,7 +40,8 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 .results li .n { font-size: 12px; letter-spacing: .05em; color: var(--muted); white-space: nowrap; min-width: 3.5em; text-align: right; }
 .results .empty { margin: 0; padding: 24px 12px; font-size: 15px; letter-spacing: .12em; color: var(--muted); }
 .results .more { align-self: flex-start; margin-top: 12px; background: none; border: none; border-bottom: 1px solid var(--ink); padding: 10px 2px; min-height: 44px; font-size: 15px; letter-spacing: .3em; }
-.custom { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px dashed rgba(35,33,29,.35); }
+.custom { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px dashed rgba(35,33,29,.35); text-decoration: none; }
+.custom:hover { border-color: var(--accent); }
 .custom .t { font-size: 15px; letter-spacing: .25em; color: var(--ink-soft); }
 .custom .s { font-size: 13px; letter-spacing: .12em; color: var(--muted); }
 
@@ -94,10 +95,10 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
           <button type="button" class="more" id="more" hidden>再看 12 首</button>
         </div>
 
-        <div class="custom">
+        <a class="custom" href="writer.html">
           <span class="t">自写一篇</span>
-          <span class="s">暂未开放</span>
-        </div>
+          <span class="s">写下自己的文字，排成一幅小楷 →</span>
+        </a>
       </section>
 
       <article class="reader" id="reader" aria-labelledby="poemTitle">

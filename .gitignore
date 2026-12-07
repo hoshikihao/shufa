@@ -6,6 +6,9 @@
 *.eot
 # 例外：网站自托管的开源字体切片（思源宋体，SIL OFL）
 !site/fonts/*.woff2
+# 网站自写诗文使用的原版字体
+!site/fonts/LiuChunlin-AI-XiaoKai-Trad-PersonalFree.ttf
+!site/fonts/LiuChunlin-AI-XiaoKai-Simp-PersonalFree.ttf
 *.svg
 *.zip
 *.tar.gz
