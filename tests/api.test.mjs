@@ -12,7 +12,7 @@ function binding(db) {
     }, async all() { queries.push({ sql, args: [] }); return { results: db.prepare(sql).all() }; }, async first() { return db.prepare(sql).get() || null; } };
   } };
 }
-const poems = Array.from({ length: 15 }, (_, i) => ({ title: '明月' + i, author: '李白', paragraphs: ['明月松間照。' + i], id: 'uuid-' + i }));
+const poems = [...Array.from({ length: 15 }, (_, i) => ({ title: '明月' + i, author: '李白', paragraphs: ['明月松間照。' + i], id: 'uuid-' + i })), ...Array.from({ length: 13 }, (_, i) => ({ title: '长句' + i, author: '佚名', paragraphs: ['春'.repeat(64) + i] }))];
 const records = [...normalizeFile('全唐诗/poet.tang.0.json', poems), ...normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '水調歌頭', author: '蘇軾', paragraphs: ['明月幾時有。'] }]), ...normalizeFile('元曲/yuanqu.json', [{ title: '残目', author: '关汉卿', paragraphs: [] }]), ...normalizeFile('蒙学/guwenguanzhi.json', { chapter: '过秦论', author: '兩漢：賈誼', paragraphs: ['秦孝公據崤函之固。'] })];
 const { db } = buildCorpus(':memory:', records);
 const env = { DB: binding(db), ASSETS: { fetch: () => new Response('static') } };
@@ -28,6 +28,15 @@ test('全集按游标分页且不会重复，繁简查询一致', async () => {
   const simple = await (await request('/api/poems?q=苏轼')).json();
   const trad = await (await request('/api/poems?q=蘇軾')).json();
   assert.deepEqual(simple.items, trad.items);
+});
+
+test('64字合法查询的完整分页游标仍能继续使用', async () => {
+  const path = '/api/poems?q=' + '春'.repeat(64) + '&limit=5';
+  const first = await (await request(path)).json();
+  assert.equal(first.items.length, 5);
+  const response = await request(path + '&cursor=' + encodeURIComponent(first.next));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).items.length, 5);
 });
 
 test('按文集和朝代浏览，单字标题作者前缀查询可用', async () => {
