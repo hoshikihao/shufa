@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Layout
-- `site/`：正式网站，纯静态，Cloudflare 直接托管此目录
+- `site/`：前端静态资源，由 Cloudflare Workers 静态资源托管
   - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机作品）、`404.html`（不存在的路径）
   - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库，`js/works.js` 本机作品存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）；`data/anthology.json` 诗库
   - 页面专属样式写在该页 `<style>` 里
@@ -51,6 +51,6 @@
 - 检查各页在减少动态效果时的降级
 
 ## Deploy
-- `wrangler.jsonc` 只托管 `./site` 静态资源，不写 Worker 脚本
+- `wrangler.jsonc` 托管 `./site`，`worker/index.js` 只处理 `/api/*`，其他请求由静态资源处理
 - 全集本地验证使用独立本地配置，不创建线上资源、不修改生产配置
 - 部署、改 Cloudflare 配置、绑定域名前先经用户确认

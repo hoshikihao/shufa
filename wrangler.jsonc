@@ -1,11 +1,20 @@
-// 只托管 site/ 下的静态文件，没有 Worker 脚本
+// 静态资源优先，只有 /api/* 进入只读诗库 Worker。
 {
   "name": "hoshiki-shufa",
+  "account_id": "902bcbafe4a47aed0f4c0b7f23eda4ad",
+  "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
   "assets": {
     "directory": "./site",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "shufa-corpus-b8594f81-v2",
+    "database_id": "860ab9da-5409-484e-85d0-e621495793a1"
+  }],
   "routes": [{ "pattern": "shufa.hoshikihao.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true
