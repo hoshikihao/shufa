@@ -10,10 +10,14 @@ import { insertSql } from './sql.mjs';
 // 使用本机已有 Wrangler 的本地 D1 绑定，不接受远端模式；本地目标必须为空。
 const [filename, state] = process.argv.slice(2);
 if (!filename || !state) throw new Error('用法：node tools/corpus/load-local.mjs <数据库> <本地状态目录>');
+const source = new DatabaseSync(resolve(filename), { readOnly: true });
+try {
+  const manifest = source.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get();
+  if (JSON.parse(manifest?.value || 'null')?.schema !== 2) throw new Error('源库 schema 必须为 2，请先重新构建');
+} catch (error) { source.close(); throw error; }
 const globalRoot = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
 const { getPlatformProxy } = await import(pathToFileURL(join(globalRoot, 'wrangler/wrangler-dist/cli.js')));
 const proxy = await getPlatformProxy({ configPath: resolve('wrangler.local.jsonc'), persist: { path: join(resolve(state), 'v3') } });
-const source = new DatabaseSync(resolve(filename), { readOnly: true });
 const target = proxy.env.DB;
 let statements = [];
 async function flush() {
