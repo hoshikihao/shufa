@@ -1,7 +1,7 @@
-// 生成页：选繁简、纸样，调用接口生成小楷作品，装成挂轴展示并可下载。
+// 生成页：选繁简、纸样，在浏览器排成小楷作品，装成挂轴展示并可下载。
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoems } from './poems.js';
-import { fetchQuota, render, ApiError } from './api.js';
+import { loadFont, drawSheet, exportPng } from './calligraphy.js';
 import { saveWork } from './works.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
 
@@ -11,11 +11,11 @@ const artwork = $('artwork'), artImg = $('artImg'), actions = $('actions'), down
 const inkLayer = $('inkLayer');
 const radios = document.querySelectorAll('input[type=radio]');
 
-// 书写动画至少放这么久，接口秒出时也能看到墨滴入水
+// 普通模式保留墨滴入水的书写过程；减少动态效果时不等待动画。
 const MIN_WRITE_MS = 3000;
-const HINTS = { ready: '点生成，作品挂在这里', loading: '正在书写', limit: '额度已用完' };
+const HINTS = { ready: '点生成，作品挂在这里', loading: '正在书写' };
 
-const ui = { stage: 'ready', edition: 'trad', style: 'clean', limited: false, remaining: null, error: '', url: null, format: 'jpg' };
+const ui = { stage: 'ready', edition: 'trad', style: 'clean', error: '', url: null, format: 'png' };
 let poem = null;
 
 function show() {
@@ -27,26 +27,20 @@ function show() {
   blank.hidden = done;
   blank.classList.toggle('ruled', zhalan);
   hint.textContent = HINTS[stage] || '';
-  hint.classList.toggle('warn', stage === 'limit');
   // 减少动态效果时，书写中用墨晕代替水面动画
   blob.hidden = !(stage === 'loading' && reducedMotion());
-  btn.disabled = stage === 'loading' || ui.limited;
+  btn.disabled = stage === 'loading';
   for (const r of radios) r.disabled = stage === 'loading';
   btn.textContent = stage === 'loading' ? '书写中' : done ? '重写' : '生成';
-  status.classList.toggle('warn', !!ui.error || ui.limited);
-  status.textContent = ui.error || (ui.limited ? '额度已用完，稍后再来' : ui.remaining === null ? '' : `还可生成 ${ui.remaining} 幅`);
+  status.classList.toggle('warn', !!ui.error);
+  status.textContent = ui.error || (stage === 'loading' ? '首次书写需载入本站字体，请稍候' : '在本机排版，作品只保存在此浏览器');
   pondStage(stage);
-}
-
-function setQuota(remaining, allowed = remaining === null || remaining > 0) {
-  ui.remaining = remaining;
-  ui.limited = !allowed;
 }
 
 // 改参数后旧作品不再对应，回到待生成
 function onPick(e) {
   ui[e.target.name] = e.target.value;
-  ui.stage = ui.limited ? 'limit' : 'ready';
+  ui.stage = 'ready';
   ui.error = '';
   show();
 }
@@ -58,14 +52,28 @@ async function generate() {
   // 窄屏上挂轴排在按钮下面，滚过去看书写
   const hang = document.querySelector('.result');
   if (hang.getBoundingClientRect().top > window.innerHeight * 0.6) hang.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  const started = performance.now();
+  const delay = reducedMotion() ? 0 : MIN_WRITE_MS;
   let next = 'ready';
   try {
-    const [res] = await Promise.all([render(poem, ui.edition, ui.style), new Promise((ok) => setTimeout(ok, MIN_WRITE_MS))]);
+    const render = async () => {
+      await loadFont(ui.edition);
+      const suffix = ui.edition === 'trad' ? 'trad' : 'simp';
+      const canvas = document.createElement('canvas');
+      drawSheet(canvas, {
+        title: poem[`t_${suffix}`], author: poem[`a_${suffix}`], text: poem[`c_${suffix}`],
+        edition: ui.edition, style: ui.style
+      });
+      return { blob: await exportPng(canvas), width: canvas.width, height: canvas.height };
+    };
+    // allSettled 让加载失败也能平稳结束书写动画。
+    const [result] = await Promise.allSettled([render(), new Promise((ok) => setTimeout(ok, delay))]);
+    if (result.status === 'rejected') throw result.reason;
+    const res = result.value;
     if (ui.url) URL.revokeObjectURL(ui.url);
     ui.url = URL.createObjectURL(res.blob);
-    ui.format = res.format;
-    if (res.remaining !== null) setQuota(res.remaining);
+
+    artImg.width = res.width;
+    artImg.height = res.height;
     artImg.src = ui.url;
     artImg.alt = `生成的小楷作品：${poem.a_simp}《${poem.t_simp}》`;
     download.href = ui.url;
@@ -75,15 +83,7 @@ async function generate() {
     saveWork({ poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob })
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
-    // 接口失败也等动画放完再回到待生成，免得一闪而过
-    const left = MIN_WRITE_MS - (performance.now() - started);
-    if (left > 0) await new Promise((ok) => setTimeout(ok, left));
-    if (err instanceof ApiError && err.status === 429) {
-      setQuota(0, false);
-      next = 'limit';
-    } else {
-      ui.error = err instanceof ApiError ? err.message : '书写服务暂时连不上，稍后再试';
-    }
+    ui.error = err.message || '本机排版失败，请重试';
   }
   ui.stage = next;
   show();
@@ -312,11 +312,7 @@ loadPoems().then((list) => {
   btn.addEventListener('click', generate);
   show();
   requestAnimationFrame(loop);
-  fetchQuota().then((q) => {
-    setQuota(q.remaining ?? null, q.allowed);
-    if (ui.limited && ui.stage === 'ready') ui.stage = 'limit';
-    show();
-  }).catch(() => { /* 额度查不到时不显示，生成时以接口返回为准 */ });
+
 }).catch((e) => {
   status.textContent = e.message + '，请刷新重试。';
 });
