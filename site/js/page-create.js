@@ -1,6 +1,6 @@
 // 生成页：选繁简、纸样，在浏览器排成小楷作品，装成挂轴展示并可下载。
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
-import { loadPoems } from './poems.js';
+import { loadPoem, selectParagraphs } from './poems.js';
 import { loadFont, drawSheet, exportPng } from './calligraphy.js';
 import { saveWork } from './works.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
@@ -10,6 +10,7 @@ const btn = $('generate'), status = $('status'), blank = $('blank'), hint = $('h
 const artwork = $('artwork'), artImg = $('artImg'), actions = $('actions'), download = $('download');
 const inkLayer = $('inkLayer');
 const radios = document.querySelectorAll('input[type=radio]');
+btn.disabled = true;
 
 // 普通模式保留墨滴入水的书写过程；减少动态效果时不等待动画。
 const MIN_WRITE_MS = 3000;
@@ -80,7 +81,7 @@ async function generate() {
     download.download = `${poem.t_simp.replace(/[\\/:*?"<>|]/g, '')}_星树书房.${ui.format}`;
     next = 'done';
     // 存进「我的」；存不下时提示先下载，不影响这次展示
-    saveWork({ poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob })
+    saveWork({ poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob, selection: poem.selection })
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
     ui.error = err.message || '本机排版失败，请重试';
@@ -296,15 +297,19 @@ const loop = (now) => { tick(now); requestAnimationFrame(loop); };
 
 // ———— 启动 ————
 
-const id = new URLSearchParams(location.search).get('id');
-loadPoems().then((list) => {
-  poem = list.find((p) => p.id === id);
+const params = new URLSearchParams(location.search), id = params.get('id');
+loadPoem(id).then((loaded) => {
+  poem = loaded;
   // 没有指定诗或诗库里没有这首，回选诗页
   if (!poem) { location.replace('poems.html'); return; }
+  $('back').href = 'poems.html?' + (/^p\d{4}$/.test(poem.id) ? '' : 'scope=all&') + 'id=' + encodeURIComponent(poem.id);
+  if (poem.missing) throw new Error('原数据缺少正文，请返回诗文页选择其他作品');
+  poem = selectParagraphs(poem, params.get('from'), params.get('to'));
+  if (poem.count > 2000 && !poem.selection) throw new Error('篇幅较长，请返回诗文页明确选择段落后书写');
   document.title = `星树书房 · ${poem.t_simp}`;
   $('title').textContent = poem.t_simp;
-  $('meta').textContent = `${poem.a_simp} · ${poem.cat} · ${poem.count} 字`;
-  $('back').href = 'poems.html?id=' + encodeURIComponent(poem.id);
+  $('meta').textContent = `${poem.a_simp || '未署名'} · ${poem.cat} · ${poem.count} 字` + (poem.selection ? ` · 第 ${poem.selection.from}—${poem.selection.to} 段` : '');
+  $('back').href = 'poems.html?' + (/^p\d{4}$/.test(poem.id) ? '' : 'scope=all&') + 'id=' + encodeURIComponent(poem.id);
   for (const r of radios) {
     r.checked = r.value === ui[r.name];
     r.addEventListener('change', onPick);
@@ -314,5 +319,5 @@ loadPoems().then((list) => {
   requestAnimationFrame(loop);
 
 }).catch((e) => {
-  status.textContent = e.message + '，请刷新重试。';
+  status.textContent = e.message;
 });

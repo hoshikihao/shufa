@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星树书房 · 选诗</title>
-<meta name="description" content="唐诗、宋词、诗经楚辞、古文、经文，共 963 首。选一诗文，写成一幅小楷。">
+<meta name="description" content="保留 963 篇精选，按题目、作者和名句查阅古典诗文全集，选一篇写成小楷。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="星树书房 · 选诗">
-<meta property="og:description" content="唐诗、宋词、诗经楚辞、古文、经文，共 963 首。选一诗文，写成一幅小楷。">
+<meta property="og:description" content="保留 963 篇精选，按题目、作者和名句查阅古典诗文全集，选一篇写成小楷。">
 <meta property="og:image" content="https://shufa.hoshikihao.com/assets/share-card.jpg">
 <meta property="og:url" content="https://shufa.hoshikihao.com/poems">
 <link rel="icon" href="assets/logo.png">
@@ -22,6 +22,20 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 
 .catalog { flex: 1 1 300px; max-width: 480px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .search { display: flex; flex-direction: column; gap: 10px; }
+.scope { display: flex; gap: 24px; }
+.scope button { border: 0; border-bottom: 1px solid transparent; background: none; min-height: 44px; padding: 6px 0; font-size: 16px; }
+.scope button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.search-submit { align-self: flex-start; min-height: 44px; border: 0; border-bottom: 1px solid var(--ink); background: none; padding: 6px 0; }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; }
+.filters label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 8px; font-size: 14px; }
+.filters select { min-width: 0; width: 100%; min-height: 44px; font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--rule); padding: 6px; }
+.selection { border-top: 1px solid var(--rule); padding-top: 16px; }
+.selection p, .sources { font-size: 13px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
+.selection input { width: 5em; min-height: 44px; box-sizing: border-box; font: inherit; }
+.selection button { min-height: 44px; font: inherit; background: transparent; border: 1px solid var(--rule); }
+.selection-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.selection-preview { white-space: pre-wrap; max-height: 180px; overflow: auto; }
+#toCreate[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .search label { font-size: 14px; letter-spacing: .2em; color: var(--ink-soft); }
 .search input { font-family: inherit; font-size: 18px; letter-spacing: .1em; padding: 12px 4px; border: none; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); outline-offset: 4px; -webkit-appearance: none; appearance: none; }
 .cats { display: flex; flex-wrap: wrap; gap: 4px 20px; }
@@ -76,14 +90,23 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
   <main>
     <div class="title-row">
       <h1>选一诗文</h1>
-      <p>唐诗 · 宋词 · 诗经楚辞 · 古文 · 经文，共 963 首</p>
+      <p>精选 963 篇，或从全集中寻找诗文</p>
     </div>
 
     <div class="columns">
       <section class="catalog" aria-label="诗目">
-        <div class="search">
+        <div class="scope" role="group" aria-label="诗库范围">
+          <button id="scopeFeatured" type="button" aria-pressed="true">精选</button>
+          <button id="scopeCorpus" type="button" aria-pressed="false">全集</button>
+        </div>
+        <form class="search" id="searchForm">
           <label for="poemSearch">搜索</label>
           <input id="poemSearch" type="search" placeholder="诗题、作者或名句" enterkeyhint="search" autocomplete="off">
+          <button class="search-submit" id="searchSubmit" type="submit" hidden>查找</button>
+        </form>
+        <div class="filters" id="corpusFilters" hidden>
+          <label>文集<select id="collectionFilter"><option value="">全部文集</option></select></label>
+          <label>朝代<select id="dynastyFilter"><option value="">全部朝代</option></select></label>
         </div>
 
         <div class="cats" id="cats" role="group" aria-label="诗词分类"></div>
@@ -109,8 +132,19 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
         <div class="sheet">
           <div class="text" id="poemText" tabindex="0" aria-label="全文"></div>
         </div>
+        <div class="selection" id="selection" hidden>
+          <p id="selectionHint"></p>
+          <div class="selection-fields">
+            <label>从第 <input id="fromParagraph" type="number" min="1" inputmode="numeric" aria-label="起始段"> 段</label>
+            <label>到第 <input id="toParagraph" type="number" min="1" inputmode="numeric" aria-label="结束段"> 段</label>
+            <button type="button" id="applySelection">使用选段</button>
+          </div>
+          <p id="selectionSummary" aria-live="polite"></p>
+          <p class="selection-preview" id="selectionPreview" hidden></p>
+        </div>
+        <details class="sources" id="poemSources" hidden><summary>文集与来源</summary><div id="sourceList"></div><p>诗文数据来自 chinese-poetry，繁简转换使用 OpenCC。<a href="data/corpus-licenses.txt" target="_blank" rel="noopener">许可文本</a></p></details>
         <div class="foot">
-          <p>下一步选择繁简与格式</p>
+          <p id="readerHint">下一步选择繁简与格式</p>
           <a class="btn-line" id="toCreate" href="create.html">写成小楷</a>
         </div>
       </article>

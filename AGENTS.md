@@ -9,10 +9,14 @@
 - `docs/`：原项目前端，只读参考，不改不删
 - `tools/`：本机工具，不部署，`site/` 不引用
   - `writer.html`：自写诗文，字体由使用者从本机选取 TTF，只存在本机浏览器
+  - `corpus/`：全集下载、规范化、导入与校验工具；下载数据、SQL 和数据库输出到仓库外的明确目录
+- `worker/`：只读全集检索与详情接口、共用检索规范及 D1 结构
+- `tests/`：使用 Node.js 原生测试运行器验证导入、检索与接口
 - 临时脚本、截图放会话 scratchpad，不进仓库
 
 ## Implementation
-- 只用 HTML、CSS、原生 JavaScript；不加依赖，不加构建步骤，不搬画布运行时
+- `site/` 只用 HTML、CSS、原生 JavaScript，不加前端依赖或构建步骤，不搬画布运行时
+- Worker 与导入工具只新增固定版本 `opencc-js`；使用现有 Wrangler 和 Node.js 24 的原生能力
 - 视觉以 `site/` 现状为准；`design/project/*.dc.html` 只作风格参考，不据此回改已有页面
 - 水面与墨虾代码只在 `site/js/water.js` 保留一份
 - 所有动效响应 `prefers-reduced-motion`
@@ -30,6 +34,15 @@
 - 生成的作品只存在访问者本机浏览器（IndexedDB），不上传、不跨访问者汇总
 - 保持现有 IndexedDB 结构，兼容已有作品的查看、下载和再写
 
+## Corpus
+- 保留 963 篇精选及其 `pXXXX` 标识；全集列表分页加载，选中后才取全文
+- 上游数据固定到完整提交号，导入所有正文文集；保留原文、异文、选本关系、源标识及文件和 JSON 路径
+- 作者资料、排名、声律和加载配置不作为诗文；空正文保留记录并标记，不补写正文
+- 导入与查询使用同一繁简规范；正文检索使用预处理两字 FTS5 词项，不以通配 LIKE 全库扫描
+- 全文与原段落完整保留；长文仅在访问者明确选择起止段后按选段排版
+- 只公开同源 GET `/api/poems`、`/api/poems/:id`、`/api/collections`；不接收自写正文或作品
+- 正文可压缩存储；导入后校验解压一致性、来源覆盖、稳定 ID、索引结果和查询计划
+
 ## Verification
 - 本地服务：`python3 -m http.server 8731 --directory site`，用内置浏览器逐页检查
 - `tools/` 本地服务：仓库根目录运行 `python3 -m http.server 8732 --bind 127.0.0.1`，打开 `/tools/writer.html`
@@ -39,4 +52,5 @@
 
 ## Deploy
 - `wrangler.jsonc` 只托管 `./site` 静态资源，不写 Worker 脚本
+- 全集本地验证使用独立本地配置，不创建线上资源、不修改生产配置
 - 部署、改 Cloudflare 配置、绑定域名前先经用户确认
