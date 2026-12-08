@@ -19,6 +19,7 @@ export const conservativeUsage = (known, delta, measured) => ({
   read: Math.max(known.read + delta.read, measured.read)
 });
 export const sameBudget = (entry, mode, day) => !!entry && (entry.mode || 'free') === mode && (mode === 'paid' || entry.day === day);
+export const safeAuthExpiry = (expiration, now = Date.now()) => Date.parse(expiration || '') > now + 60000;
 export function assertCapacity(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0 || bytes > 500000000) throw new Error('容量未满足验收上限，停止导入且不发布');
 }
@@ -29,7 +30,7 @@ export function assertTarget(status, metadata, expected) {
 export function reserveWrites(batch) {
   // 普通表每行最多含四个附加索引，另计一次断点写入并至少预留1000行。
   if (batch.every(q => /^INSERT INTO (files|collections|poems|occurrences|members|aliases)\b/.test(q.sql))) return Math.max(1000, batch.length * 5 + 1);
-  return Math.min(50000, Math.max(1000, Math.ceil(Buffer.byteLength(JSON.stringify(batch)) / 8)));
+  return Math.max(1000, Math.ceil(Buffer.byteLength(JSON.stringify(batch)) / 8));
 }
 export function* batches(rows, maxQueries = 40, maxBytes = 400000) {
   let batch = [], bytes = 0;
@@ -68,12 +69,12 @@ async function main() {
   function authHeaders() {
     const path = join(homedir(), '.wrangler/config/default.toml');
     let raw = readFileSync(path, 'utf8');
-    const expiration = Date.parse(raw.match(/^expiration_time\s*=\s*"([^"]+)"/m)?.[1] || '');
-    // 仅临近到期时由现有 Wrangler 刷新；长导入期间同样核查。
-    if (!(expiration > Date.now() + 300000)) {
+    // Wrangler可能保留尚未到期的凭证，刷新后仍须验证安全窗口。
+    if (!safeAuthExpiry(raw.match(/^expiration_time\s*=\s*"([^"]+)"/m)?.[1])) {
       execFileSync('wrangler', ['whoami'], { stdio: 'ignore', timeout: 30000, env: { ...process.env, WRANGLER_LOG_PATH: join(dirname(journal), 'wrangler-logs'), WRANGLER_SEND_METRICS: 'false' } });
       raw = readFileSync(path, 'utf8');
     }
+    if (!safeAuthExpiry(raw.match(/^expiration_time\s*=\s*"([^"]+)"/m)?.[1])) throw new Error('登录即将到期，已安全暂停；到期后由Wrangler刷新再继续');
     const token = raw.match(/^oauth_token\s*=\s*"([^"]+)"/m)?.[1];
     if (!token || !/^[\da-f]{32}$/.test(account)) throw new Error('缺少 Wrangler 登录或账户标识');
     return { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
@@ -144,6 +145,7 @@ async function main() {
     return remaining.writes >= reserve && remaining.reads >= 1000000;
   }
   async function commit(queries, next, reserve) {
+    headers = authHeaders(); // 每批写入前检查，且在记录pending之前暂停。
     const transport = mode === 'paid' ? combineInserts(queries) : queries;
     if (transport.length > 800) throw new Error('合并后语句过多，未提交本批');
     const reservedAccount = conservativeUsage({ written: accountWritten, read: accountRead }, { written: written - writtenAtRefresh + reserve, read: read - readAtRefresh + 1000000 }, { written: 0, read: 0 });
@@ -169,7 +171,7 @@ async function main() {
     await commit(schema, { op: 1, offset: 0 }, 1000);
   }
   let requests = 0, bytes, pauseReason = 'budget';
-  for (const batch of batches(packageRows(root, manifest, checkpoint.cursor), mode === 'paid' ? 5000 : 40)) {
+  for (const batch of batches(packageRows(root, manifest, checkpoint.cursor), mode === 'paid' ? 5000 : 40, mode === 'paid' ? 2000000 : 400000)) {
     if (maxRequests && requests >= maxRequests) { pauseReason = 'batch-limit'; break; }
     if (mode === 'free' && new Date().toISOString().slice(0, 10) !== day) { pauseReason = 'utc-boundary'; break; }
     const reserve = reserveWrites(batch);

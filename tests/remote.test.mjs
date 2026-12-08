@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batches, freeBudget, paidBudget, sameBudget, conservativeUsage, packageRows, assertCapacity, assertTarget, reserveWrites } from '../tools/corpus/load-remote.mjs';
+import { batches, freeBudget, paidBudget, sameBudget, conservativeUsage, packageRows, assertCapacity, assertTarget, reserveWrites, safeAuthExpiry } from '../tools/corpus/load-remote.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -48,12 +48,22 @@ test('认证或请求失败不误报为数据库名称变化，其他目标仍�
   assert.doesNotThrow(() => assertTarget(200, { success: true, result: { name: 'approved' } }, 'approved'));
 });
 
+test('到期或不足一分钟的登录不可开始下一批，Wrangler未刷新时仍拒绝', () => {
+  const now = Date.parse('2026-12-08T08:15:00Z');
+  assert.equal(safeAuthExpiry('2026-12-08T08:15:49Z', now), false);
+  assert.equal(safeAuthExpiry('2026-12-08T08:14:00Z', now), false);
+  assert.equal(safeAuthExpiry(undefined, now), false);
+  assert.equal(safeAuthExpiry('2026-12-08T09:15:00Z', now), true);
+});
+
 test('普通表按行与索引预留预算，长正文不放大计量，全文索引另留余量', () => {
   const long = 'a'.repeat(200000);
   assert.equal(reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]), 1000);
   assert.ok(freeBudget(73800, 74000) >= reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]));
   assert.ok(reserveWrites([{ sql: 'INSERT INTO poem_search(rowid,body) VALUES(?,?)', params: [1, long] }]) > 1000);
   assert.equal(reserveWrites(Array.from({ length: 800 }, () => ({ sql: 'INSERT INTO poems VALUES(?)', params: [1] }))), 4001);
+  const largeFts = [{ sql: 'INSERT INTO poem_search(rowid,body) VALUES(?,?)', params: [1, 'a'.repeat(1600000)] }];
+  assert.ok(reserveWrites(largeFts) >= Math.ceil(Buffer.byteLength(JSON.stringify(largeFts)) / 8));
 });
 
 test('分批保持断点顺序，限制请求大小，不跳过未提交记录', () => {
