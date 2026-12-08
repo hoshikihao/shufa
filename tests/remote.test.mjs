@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batches, freeBudget, packageRows, assertCapacity, assertTarget, reserveWrites } from '../tools/corpus/load-remote.mjs';
+import { batches, freeBudget, paidBudget, sameBudget, conservativeUsage, packageRows, assertCapacity, assertTarget, reserveWrites } from '../tools/corpus/load-remote.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,25 @@ test('免费导入同时遵守自身预算和账户总量，并留出余量', ()
   assert.equal(freeBudget(0, 28), 75000);
   assert.equal(freeBudget(74000, 80000), 1000);
   assert.equal(freeBudget(100, 95000), 0);
+});
+
+test('Paid保留任务与账户读写上限，计入最近刷新后的增量', () => {
+  assert.deepEqual(paidBudget(0, 140000, 0, 0, 350000, 0), { writes: 10000000, reads: 1000000000 });
+  assert.equal(paidBudget(9999500, 10000000, 9999500, 0, 0, 0).writes, 500);
+  assert.equal(paidBudget(9000, 14999000, 5000, 0, 0, 0).writes, 0);
+  assert.equal(paidBudget(0, 0, 0, 10000, 4999999000, 5000).reads, 0);
+});
+
+test('滞后账户快照不抹掉已确认读写，持久估值恢复后也不回退', () => {
+  const known = { written: 14990000, read: 4999000000 };
+  assert.deepEqual(conservativeUsage(known, { written: 8000, read: 9000 }, known), { written: 14998000, read: 4999009000 });
+  assert.deepEqual(conservativeUsage({ written: 14998000, read: 4999009000 }, { written: 0, read: 0 }, known), { written: 14998000, read: 4999009000 });
+});
+
+test('Paid累计预算跨UTC日期保留，默认Free预算按日重置', () => {
+  assert.equal(sameBudget({ mode: 'paid', day: '2026-12-08' }, 'paid', '2026-12-09'), true);
+  assert.equal(sameBudget({ day: '2026-12-08' }, 'free', '2026-12-09'), false);
+  assert.equal(sameBudget({ day: '2026-12-08' }, 'paid', '2026-12-08'), false);
 });
 
 test('刷新账户用量后，每个批次都计入刷新以来的自身增量', () => {
@@ -34,6 +53,7 @@ test('普通表按行与索引预留预算，长正文不放大计量，全文�
   assert.equal(reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]), 1000);
   assert.ok(freeBudget(73800, 74000) >= reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]));
   assert.ok(reserveWrites([{ sql: 'INSERT INTO poem_search(rowid,body) VALUES(?,?)', params: [1, long] }]) > 1000);
+  assert.equal(reserveWrites(Array.from({ length: 800 }, () => ({ sql: 'INSERT INTO poems VALUES(?)', params: [1] }))), 4001);
 });
 
 test('分批保持断点顺序，限制请求大小，不跳过未提交记录', () => {
