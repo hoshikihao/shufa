@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batches, freeBudget, packageRows, assertCapacity } from '../tools/corpus/load-remote.mjs';
+import { batches, freeBudget, packageRows, assertCapacity, assertTarget, reserveWrites } from '../tools/corpus/load-remote.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,19 @@ test('容量守卫拒绝超限和缺失计量，包括恢复时重新读取的�
   assert.doesNotThrow(() => assertCapacity(500000000));
   assert.throws(() => assertCapacity(500000001), /容量/);
   assert.throws(() => assertCapacity(undefined), /容量/);
+});
+
+test('认证或请求失败不误报为数据库名称变化，其他目标仍拒绝', () => {
+  assert.throws(() => assertTarget(401, { success: false }, 'approved'), /HTTP 401/);
+  assert.throws(() => assertTarget(200, { success: true, result: { name: 'other' } }, 'approved'), /批准目标/);
+  assert.doesNotThrow(() => assertTarget(200, { success: true, result: { name: 'approved' } }, 'approved'));
+});
+
+test('普通表按行与索引预留预算，长正文不放大计量，全文索引另留余量', () => {
+  const long = 'a'.repeat(200000);
+  assert.equal(reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]), 1000);
+  assert.ok(freeBudget(73800, 74000) >= reserveWrites([{ sql: 'INSERT INTO poems VALUES(?)', params: [long] }]));
+  assert.ok(reserveWrites([{ sql: 'INSERT INTO poem_search(rowid,body) VALUES(?,?)', params: [1, long] }]) > 1000);
 });
 
 test('分批保持断点顺序，限制请求大小，不跳过未提交记录', () => {

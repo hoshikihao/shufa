@@ -1,13 +1,23 @@
 import { readFileSync, appendFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { execFileSync } from 'node:child_process';
 
 export const freeBudget = (written, accountWritten, writtenAtRefresh = written) => Math.max(0, Math.min(75000 - written, 90000 - (accountWritten + written - writtenAtRefresh)));
 export function assertCapacity(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0 || bytes > 500000000) throw new Error('容量未满足验收上限，停止导入且不发布');
+}
+export function assertTarget(status, metadata, expected) {
+  if (status < 200 || status >= 300 || !metadata.success) throw new Error(`读取 D1 元数据失败（HTTP ${status}），请核实登录或网络后重试`);
+  if (metadata.result?.name !== expected) throw new Error('远端数据库名称与批准目标不符，停止导入');
+}
+export function reserveWrites(batch) {
+  // 普通表每行最多含四个附加索引，40条及断点写入以1000行留余量。
+  if (batch.every(q => /^INSERT INTO (files|collections|poems|occurrences|members|aliases)\b/.test(q.sql))) return 1000;
+  return Math.min(50000, Math.max(1000, Math.ceil(Buffer.byteLength(JSON.stringify(batch)) / 8)));
 }
 export function* batches(rows, maxQueries = 40, maxBytes = 400000) {
   let batch = [], bytes = 0;
@@ -42,13 +52,15 @@ async function main() {
   const binding = config.d1_databases?.find(b => b.binding === 'DB');
   if (binding?.database_name !== manifest.productionChanges.database || !/^[\da-f-]{36}$/.test(binding.database_id)) throw new Error('目标数据库与已确认发布包不符');
   const account = config.account_id, fingerprint = hash(JSON.stringify(manifest.operations)), day = new Date().toISOString().slice(0, 10);
+  // 由现有 Wrangler 核实并按需刷新登录，不自行处理 OAuth 刷新凭证。
+  execFileSync('wrangler', ['whoami'], { stdio: 'ignore', timeout: 30000, env: { ...process.env, WRANGLER_LOG_PATH: join(dirname(journal), 'wrangler-logs'), WRANGLER_SEND_METRICS: 'false' } });
   const token = readFileSync(join(homedir(), '.wrangler/config/default.toml'), 'utf8').match(/^oauth_token\s*=\s*"([^"]+)"/m)?.[1];
   if (!token || !/^[\da-f]{32}$/.test(account)) throw new Error('缺少 Wrangler 登录或账户标识');
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${binding.database_id}/query`;
   const metadataResponse = await fetch(endpoint.replace(/\/query$/, ''), { headers, signal: AbortSignal.timeout(30000) });
   const metadata = await metadataResponse.json();
-  if (!metadataResponse.ok || !metadata.success || metadata.result?.name !== binding.database_name) throw new Error('远端数据库名称与批准目标不符，停止导入');
+  assertTarget(metadataResponse.status, metadata, binding.database_name);
   assertCapacity(metadata.result.file_size);
   const log = value => appendFileSync(journal, JSON.stringify({ at: new Date().toISOString(), ...value }) + '\n');
   async function post(batch) {
@@ -103,7 +115,7 @@ async function main() {
   let requests = 0, bytes;
   for (const batch of batches(packageRows(root, manifest, checkpoint.cursor))) {
     if (new Date().toISOString().slice(0, 10) !== day) break;
-    const reserve = Math.min(50000, Math.max(1000, Math.ceil(Buffer.byteLength(JSON.stringify(batch)) / 8)));
+    const reserve = reserveWrites(batch);
     if (freeBudget(written, accountWritten, writtenAtRefresh) < reserve) break;
     bytes = await commit(batch.map(({ sql, params }) => ({ sql, ...(params ? { params } : {}) })), batch.at(-1).next, reserve);
     if (++requests % 25 === 0) { accountWritten = await usage(); writtenAtRefresh = written; console.log({ requests, written, bytes, cursor: checkpoint.cursor }); }
