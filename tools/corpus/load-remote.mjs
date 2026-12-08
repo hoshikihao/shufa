@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
+import { combineInserts } from './sql.mjs';
 
 export const freeBudget = (written, accountWritten, writtenAtRefresh = written) => Math.max(0, Math.min(75000 - written, 90000 - (accountWritten + written - writtenAtRefresh)));
 export function paidBudget(written, accountWritten, writtenAtRefresh, read, accountRead, readAtRefresh) {
@@ -143,10 +144,12 @@ async function main() {
     return remaining.writes >= reserve && remaining.reads >= 1000000;
   }
   async function commit(queries, next, reserve) {
+    const transport = mode === 'paid' ? combineInserts(queries) : queries;
+    if (transport.length > 800) throw new Error('合并后语句过多，未提交本批');
     const reservedAccount = conservativeUsage({ written: accountWritten, read: accountRead }, { written: written - writtenAtRefresh + reserve, read: read - readAtRefresh + 1000000 }, { written: 0, read: 0 });
     const value = { fingerprint, cursor: next, attempt: randomUUID(), mode, day, reserved: written + reserve, reservedRead: read + 1000000, reservedAccount };
     log({ status: 'pending', checkpoint: value, mode, day, written, read, reserved: value.reserved, reservedRead: value.reservedRead, reservedAccount });
-    const result = await post([...queries, { sql: "INSERT INTO corpus_meta(key,value) VALUES('import_progress',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params: [JSON.stringify(value)] }]);
+    const result = await post([...transport, { sql: "INSERT INTO corpus_meta(key,value) VALUES('import_progress',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params: [JSON.stringify(value)] }]);
     if (result.some(r => !Number.isFinite(r.meta?.rows_written) || !Number.isFinite(r.meta?.rows_read))) throw new Error('缺少读写计量；已停止，保留待核查断点');
     written += result.reduce((n, r) => n + r.meta.rows_written, 0);
     read += result.reduce((n, r) => n + r.meta.rows_read, 0);
@@ -166,7 +169,7 @@ async function main() {
     await commit(schema, { op: 1, offset: 0 }, 1000);
   }
   let requests = 0, bytes, pauseReason = 'budget';
-  for (const batch of batches(packageRows(root, manifest, checkpoint.cursor), mode === 'paid' ? 800 : 40)) {
+  for (const batch of batches(packageRows(root, manifest, checkpoint.cursor), mode === 'paid' ? 5000 : 40)) {
     if (maxRequests && requests >= maxRequests) { pauseReason = 'batch-limit'; break; }
     if (mode === 'free' && new Date().toISOString().slice(0, 10) !== day) { pauseReason = 'utc-boundary'; break; }
     const reserve = reserveWrites(batch);
