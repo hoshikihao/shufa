@@ -1,0 +1,11 @@
+{
+  "name": "shufa-corpus",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "corpus:import": "node tools/corpus/import.mjs"
+  },
+  "dependencies": { "opencc-js": "1.4.2" }
+}

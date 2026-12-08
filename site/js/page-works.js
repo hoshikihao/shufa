@@ -32,7 +32,7 @@ function card(w) {
     el('p', { className: 'meta', textContent: when(w.time) }),
     el('div', { className: 'ops' },
       el('a', { href: url, download: name, textContent: '下载' }),
-      el('a', { href: 'create.html?id=' + encodeURIComponent(w.poemId), textContent: '再写' }),
+      el('a', { href: 'create.html?id=' + encodeURIComponent(w.poemId) + (w.selection ? '&from=' + w.selection.from + '&to=' + w.selection.to : ''), textContent: '再写' }),
       del));
   del.addEventListener('click', async () => {
     if (!confirm(`删除《${w.title}》？删除后无法恢复。`)) return;
