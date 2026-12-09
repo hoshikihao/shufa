@@ -1,0 +1,29 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+const { mergeChanges, makeCreateOperation } = await import(process.env.SHUFA_SYNC_STATE_MODULE || '../site/js/sync-state.js');
+
+test('本机待删指纹覆盖拉取结果，旧别名不会重新出现',()=>{
+ const local=[{id:1,ownerId:'a',syncId:'local',fingerprint:'same',deleted:true}];
+ const queue=[{kind:'delete',ownerId:'a',fingerprint:'same'}];
+ const remote=[{kind:'upsert',syncId:'canonical',fingerprint:'same',metadata:{title:'作品'},createdAt:1,revision:2}];
+ assert.equal(mergeChanges(local,queue,remote,'a').filter(w=>!w.deleted).length,0);
+});
+test('删除事件使本机相同指纹及别名全部失效，其他账户不受影响',()=>{
+ const result=mergeChanges([{id:1,ownerId:'a',fingerprint:'same',syncId:'one'},{id:2,ownerId:'b',fingerprint:'same',syncId:'two'}],[],[{kind:'delete',fingerprint:'same',syncId:'one',revision:4}],'a');
+ assert.equal(result.find(w=>w.id===1).deleted,true);assert.equal(result.find(w=>w.id===2).deleted,undefined);
+});
+test('服务端合并保留本机原图和主键，同一指纹不产生第二张卡片',()=>{
+ const blob=new Blob(['original']);const result=mergeChanges([{id:3,ownerId:'a',syncId:'local',fingerprint:'same',blob}],[],[{kind:'upsert',syncId:'canonical',fingerprint:'same',metadata:{title:'作品',kind:'writer',text:'正文'},createdAt:1,revision:2}],'a');
+ assert.equal(result.length,1);assert.equal(result[0].id,3);assert.equal(result[0].blob,blob);assert.equal(result[0].syncId,'canonical');
+});
+test('新建队列固定观察游标，导入与显式生成区分，重试不提升游标',()=>{
+ const operation=makeCreateOperation({id:1,syncId:'x',ownerId:'a',fingerprint:'f'},7,'create');
+ assert.equal(operation.baseCursor,7);assert.equal(operation.source,'create');
+ const copy=structuredClone(operation);copy.attempts=3;assert.equal(copy.baseCursor,7);
+ assert.equal(makeCreateOperation({id:2,syncId:'y',ownerId:'a'},11,'import').source,'import');
+});
+
+test('重试负载冻结正文、时间和图片资料，远端合并不改写已入队操作',()=>{
+ const work={id:1,ownerId:'a',syncId:'x',kind:'writer',title:'原题',text:'原文',time:7,imageHash:'hash',blob:new Blob(['png'])};
+ const op=makeCreateOperation(work,3,'import');work.time=99;work.title='远端题';
+ assert.equal(op.createdAt,7);assert.equal(op.metadata.title,'原题');assert.equal(op.metadata.text,'原文');assert.equal(op.size,3);
+});

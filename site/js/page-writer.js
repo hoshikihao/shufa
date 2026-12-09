@@ -1,52 +1,63 @@
-// 自写诗文：使用共用排版，文字和图片只留在访问者浏览器。
+// 自写诗文在本机排版；下载时同时保存可再写的快照，登录后由共用模块同步。
 import { loadFont, drawSheet, exportPng } from './calligraphy.js';
-
-const $ = (id) => document.getElementById(id);
-const canvas = $('sheet');
-const status = $('status'), download = $('download'), retry = $('retry');
-const value = (name) => document.querySelector(`input[name=${name}]:checked`).value;
-let revision = 0;
-
+import { saveWork, getWork, getWorkContext, captureWorkContext } from './works.js';
+import { startSync } from './sync.js';
+const $=id=>document.getElementById(id),canvas=$('sheet'),status=$('status'),download=$('download'),retry=$('retry');
+const value=name=>document.querySelector(`input[name=${name}]:checked`).value;
+let revision=0,rendered=null,saved=null,exporting=false,editorContext=null;
 async function draw() {
-  const current = ++revision, edition = value('edition');
-  download.disabled = true;
-  retry.hidden = true;
-  status.textContent = `正在载入${edition === 'trad' ? '繁体' : '简体'}字体，首次打开请稍候……`;
-  try {
-    await loadFont(edition);
-    // 快速切换时只画最后一次选择，旧字体加载不覆盖新预览。
-    if (current !== revision) return;
-    const { hasBody } = drawSheet(canvas, {
-      text: $('text').value, title: $('title').value, author: $('author').value,
-      rows: $('rows').value, strip: $('strip').checked, edition, style: value('style')
-    });
-    download.disabled = !hasBody;
-    status.textContent = hasBody ? '' : '写下正文后即可下载';
-    canvas.setAttribute('aria-label', `自写诗文预览：${$('title').value || '无题'}`);
-  } catch (err) {
-    if (current !== revision) return;
-    status.textContent = err.message;
-    retry.hidden = false;
-  }
+  const current=++revision,edition=value('edition');
+  const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style')};
+  const contextPromise=captureWorkContext();rendered=null;download.disabled=true;retry.hidden=true;
+  status.textContent=`正在载入${edition==='trad'?'繁体':'简体'}字体，首次打开请稍候……`;
+  try{
+    const [context]=await Promise.all([contextPromise,loadFont(edition)]);
+    if(current!==revision)return;
+    const {hasBody}=drawSheet(canvas,options);
+    editorContext=context;rendered={options,context,signature:JSON.stringify(options)};
+    download.disabled=!hasBody||exporting;status.textContent=hasBody?'下载时会同时保存在「我的」':'写下正文后即可下载';
+    canvas.setAttribute('aria-label',`自写诗文预览：${options.title||'无题'}`);
+  }catch(error){if(current===revision){status.textContent=error.message;retry.hidden=false;}}
 }
-
-download.addEventListener('click', async () => {
-  if (download.disabled) return;
-  download.disabled = true;
-  try {
-    const blob = await exportPng(canvas);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${($('title').value.trim() || '自写').replace(/[\\/:*?"<>|]/g, '')}_星树书房.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    draw();
-  } catch (err) {
-    download.disabled = false;
-    status.textContent = err.message;
-  }
+download.addEventListener('click',async()=>{
+  if(download.disabled||!rendered||exporting)return;
+  const snapshot=rendered;exporting=true;download.disabled=true;
+  try{
+    const blob=await exportPng(canvas),link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);link.download=`${(snapshot.options.title.trim()||'自写').replace(/[\\/:*?"<>|]/g,'')}_星树书房.png`;link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    const key=JSON.stringify([snapshot.context?.userId,snapshot.signature]);
+    if(saved!==key){
+      try{await saveWork({...snapshot.options,title:snapshot.options.title.trim()||'无题',kind:'writer',format:'png',blob},snapshot.context);saved=key;if(rendered===snapshot)status.textContent='已保存在「我的」';}
+      catch{if(rendered===snapshot)status.textContent='图片已下载，但没能保存在「我的」，请保留下载文件并重试';}
+    }
+  }catch(error){status.textContent=error.message;}
+  finally{exporting=false;download.disabled=!rendered;}
 });
-
-for (const input of document.querySelectorAll('input, textarea')) input.addEventListener('input', draw);
-retry.addEventListener('click', draw);
-draw();
+for(const input of document.querySelectorAll('input,textarea'))input.addEventListener('input',draw);
+retry.addEventListener('click',draw);
+async function init(){
+  const workId=new URLSearchParams(location.search).get('work');
+  if(workId){
+    try{
+      const work=await getWork(workId);if(!work||work.kind!=='writer')throw new Error('这幅自写作品不在当前账户或本机，请返回「我的」重试');
+      editorContext=await getWorkContext();
+      for(const key of ['text','title','author','rows'])$(key).value=work[key]||'';
+      $('strip').checked=work.strip;
+      for(const key of ['edition','style'])for(const radio of document.querySelectorAll(`input[name=${key}]`))radio.checked=radio.value===work[key];
+    }catch(error){status.textContent=error.message;return;}
+  }
+  draw();startSync();
+}
+window.addEventListener('accountchange',async()=>{
+  try{
+    const state=await getWorkContext();
+    if(editorContext?.userId&&state.generation!==editorContext.generation){
+      revision++;rendered=null;saved=null;editorContext=state;
+      for(const key of ['text','title','author'])$(key).value='';
+      canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);download.disabled=true;
+      status.textContent='账户已变更，已清空上一账户的正文，请重新填写或从「我的」打开作品';
+    }
+  }catch{download.disabled=true;}
+});
+init();

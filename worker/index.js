@@ -138,8 +138,25 @@ async function detailPoem(id, db, manifest) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
+    if (path.startsWith('/api/auth/') || path === '/api/works' || path.startsWith('/api/works/')) {
+      try {
+        const { createAuth, requireAccount, AccountError } = await import('./auth.js');
+        if (path === '/api/auth/config') return Response.json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), enabled: !!(env.ACCOUNT_DB && env.AUTH_URL && env.AUTH_SECRET) }, { headers: { 'Cache-Control': 'no-store' } });
+        if (path.startsWith('/api/auth/')) {
+          const response = await createAuth(env, ctx).handler(request);
+          const headers = new Headers(response.headers); headers.set('Cache-Control', 'no-store');
+          return new Response(response.body, { status: response.status, headers });
+        }
+        const account = await requireAccount(request, env, ctx);
+        if (request.headers.get('X-Shufa-Account') !== account.userId) return Response.json({ error: '账户已切换，请刷新后重试' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+        const { handleWorks } = await import('./works.js');
+        return handleWorks(request, env, account);
+      } catch (error) {
+        return Response.json({ error: error.status ? error.message : '账户服务暂时不可用' }, { status: error.status || 503, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
     if (!path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     if (request.method !== 'GET') return json({ error: '诗库只接受查询请求' }, 405);
     if (!['/api/poems', '/api/collections'].includes(path) && !/^\/api\/poems\/[^/]+$/.test(path)) return json({ error: '接口不存在' }, 404);

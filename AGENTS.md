@@ -2,21 +2,21 @@
 
 ## Layout
 - `site/`：前端静态资源，由 Cloudflare Workers 静态资源托管
-  - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机作品）、`404.html`（不存在的路径）
-  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
+  - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机与账户作品）、`404.html`（不存在的路径）
+  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品与账户归属存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
   - 页面专属样式写在该页 `<style>` 里
 - `design/`：设计稿与素材，只读参考；不往画布发布
 - `docs/`：原项目前端，只读参考，不改不删
 - `tools/`：本机工具，不部署，`site/` 不引用
   - `writer.html`：自写诗文，字体由使用者从本机选取 TTF，只存在本机浏览器
   - `corpus/`：全集下载、规范化、导入与校验工具；下载数据、SQL 和数据库输出到仓库外的明确目录
-- `worker/`：只读全集检索与详情接口、共用检索规范及 D1 结构
+- `worker/`：只读诗库接口、账户与私有作品接口及各自独立的 D1 结构
 - `tests/`：使用 Node.js 原生测试运行器验证导入、检索与接口
 - 临时脚本、截图放会话 scratchpad，不进仓库
 
 ## Implementation
 - `site/` 只用 HTML、CSS、原生 JavaScript，不加前端依赖或构建步骤，不搬画布运行时
-- Worker 与导入工具只新增固定版本 `opencc-js`；使用现有 Wrangler 和 Node.js 24 的原生能力
+- Worker 与导入工具仅使用固定版本 `opencc-js` 和服务端 `better-auth` 及必要锁定依赖；不增加 ORM、邮件 SDK 或前端依赖，使用现有 Wrangler 和 Node.js 24
 - 视觉以 `site/` 现状为准；`design/project/*.dc.html` 只作风格参考，不据此回改已有页面
 - 水面与墨虾代码只在 `site/js/water.js` 保留一份
 - 所有动效响应 `prefers-reduced-motion`
@@ -28,11 +28,11 @@
 - 刘春霖小楷字体保留原文件名、内容和内嵌版权信息
 
 ## Local Generation
-- 不调用原作者或其他远端生成、额度接口，不发送正文或作品
+- 不调用原作者或其他远端生成、额度接口；登录后仅将作品及再写资料同步到本站账户私有存储
 - 字体加载、竖排绘制与 PNG 导出只在 `site/js/calligraphy.js` 保留一份
 - 选诗生成按繁简选择诗库对应的题目、作者和正文，不截断正文
-- 生成的作品只存在访问者本机浏览器（IndexedDB），不上传、不跨访问者汇总
-- 保持现有 IndexedDB 结构，兼容已有作品的查看、下载和再写
+- 游客作品存在本机 IndexedDB；登录后同步到独立账户 D1 与私有 R2，不跨账户汇总
+- IndexedDB 仅作向后兼容升级，保留旧 works 仓库、数字主键、Blob 与原记录字段，兼容已有作品的查看、下载和再写
 
 ## Corpus
 - 全集列表分页加载，选中后才取全文；不导入或展示本站精选来源
@@ -42,7 +42,7 @@
 - 作者资料、排名、声律和加载配置不作为诗文；空正文保留记录并标记，不补写正文
 - 导入与查询使用同一繁简规范；正文检索使用预处理两字 FTS5 词项，不以通配 LIKE 全库扫描
 - 全文与原段落完整保留；长文仅在访问者明确选择起止段后按选段排版
-- 只公开同源 GET `/api/poems`、`/api/poems/:id`、`/api/collections`；不接收自写正文或作品
+- 诗库仅公开同源 GET `/api/poems`、`/api/poems/:id`、`/api/collections`；`/api/auth/*` 处理认证，`/api/works*` 仅处理经会话验证且按账户隔离的私有作品读写
 - 正文可压缩存储；导入后校验解压一致性、来源覆盖、稳定 ID、索引结果和查询计划
 
 ## Verification
