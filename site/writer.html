@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星树书房 · 自写诗文</title>
-<meta name="description" content="写下自己的诗文，选一张素笺或乌丝栏，排成小楷并下载。文字和作品只留在你的浏览器。">
+<meta name="description" content="写下自己的诗文，选一张素笺或乌丝栏，排成小楷并下载。完成后请下载保存。">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="css/fonts.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/base.css">
@@ -45,10 +45,10 @@ figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
   </header>
   <main>
     <section class="form" aria-labelledby="heading">
-      <a class="back" href="poems.html">← 返回选诗文</a>
+      <a class="back" href="poems.html">← 返回诗文</a>
       <div>
         <h1 id="heading">自写一篇</h1>
-        <p class="note">写一首诗，也可以写一段想说的话。文字和作品只留在你的浏览器。</p>
+        <p class="note">写下自己的文字，排成小楷。完成后请下载保存。</p>
       </div>
       <fieldset>
         <legend>字库</legend>
@@ -76,7 +76,6 @@ figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
         <button id="retry" type="button" hidden>重新载入字体</button>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
-      <p class="note">字体：<a href="https://dvbs2000.github.io/liuchunlin-shufa/" target="_blank" rel="noopener">刘春霖 AI 小楷书房</a> · 个人非商用免费。</p>
     </section>
     <figure class="preview">
       <canvas id="sheet" width="800" height="1000" role="img" aria-label="自写诗文预览"></canvas>

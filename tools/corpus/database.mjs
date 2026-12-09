@@ -5,6 +5,8 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { Converter } from 'opencc-js/cn2t';
 import { toSimplified, normalizeQuery, searchTokens, CONVERTER_VERSION } from '../../worker/text.js';
 import { SOURCE_COMMIT } from './normalize.mjs';
+import { populateSearchDisplay } from './search-display.mjs';
+import { populateTitleAnnotations } from './title-annotations.mjs';
 
 const traditional = Converter({ from: 'cn', to: 't' });
 const hash = (s) => createHash('sha256').update(s).digest('hex');
@@ -67,6 +69,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
       normalized_groups: groups.size, missing, compressed_bytes: compressedBytes, featured_commit: featuredCommit,
       featured_sha: sourceFiles['site/data/anthology.json']?.sha || '' };
     report.dynasties = db.prepare("SELECT DISTINCT dynasty FROM poems WHERE dynasty<>'' ORDER BY dynasty").all().map((p) => p.dynasty);
+    Object.assign(report, populateSearchDisplay(db), populateTitleAnnotations(db));
     report.order_hash = order.digest('hex');
     report.version = hash(json(report)).slice(0, 20);
     report.bytes = db.prepare('PRAGMA page_count').get().page_count * db.prepare('PRAGMA page_size').get().page_size;

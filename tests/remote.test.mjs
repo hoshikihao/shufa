@@ -88,3 +88,12 @@ test('续传从已确认行继续，拒绝损坏分片，验收前不写版本�
   writeFileSync(join(root, 'import', 'data.sql'), 'SELECT 3;');
   assert.throws(() => [...packageRows(root, manifest, { op: 1, offset: 0 })], /哈希不一致/);
 });
+
+test('显式付费模式允许超过500MB，免费模式和未知模式仍拒绝', () => {
+  assert.doesNotThrow(() => assertCapacity(537374720, 'paid'));
+  assert.doesNotThrow(() => assertCapacity(10000000000, 'paid'));
+  assert.throws(() => assertCapacity(10000000001, 'paid'), /容量/);
+  assert.throws(() => assertCapacity(537374720, 'free'), /容量/);
+  assert.throws(() => assertCapacity(1, 'unknown'), /容量/);
+  assert.throws(() => assertCapacity(undefined, 'paid'), /容量/);
+});

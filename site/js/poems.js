@@ -1,5 +1,7 @@
 // 诗库：读取 data/anthology.json，分类、搜索、正文分行
 
+import { annotateLegacyPoem } from './titles.js';
+
 export const CATS = ['唐诗', '宋词', '诗经楚辞', '古文名篇', '经文国学'];
 
 const HAN = /[㐀-鿿豈-﫿\u{20000}-\u{3134f}]/gu;
@@ -9,12 +11,12 @@ let loading = null;
 // 全部诗词；每首加上 count（正文汉字数，不计标点）
 export function loadPoems() {
   if (!loading) {
-    loading = fetch('data/anthology.json')
-      .then((r) => {
-        if (!r.ok) throw new Error('诗库读取失败（' + r.status + '）');
-        return r.json();
+    loading = Promise.all([fetch('data/anthology.json'), fetch('data/title-annotations.json')])
+      .then(async (responses) => {
+        for (const r of responses) if (!r.ok) throw new Error('诗库读取失败（' + r.status + '）');
+        return Promise.all(responses.map(r => r.json()));
       })
-      .then((list) => list.map((p) => ({ ...p, count: (p.c_simp.match(HAN) || []).length })));
+      .then(([list, titles]) => Promise.all(list.map(async (p) => ({ ...await annotateLegacyPoem(p, titles), count: (p.c_simp.match(HAN) || []).length }))));
   }
   return loading;
 }
@@ -38,7 +40,7 @@ export function displayText(p) {
 // 全集仅按需取列表与单篇；精选仍由本机小诗库提供。
 export async function corpusRequest(path, { signal } = {}) {
   const response = await fetch('/api/' + path, { signal });
-  if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('全集诗库尚未连接，请先浏览精选');
+  if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('诗库暂时无法连接，请稍后重试');
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || '诗库读取失败，请重试');
   return data;

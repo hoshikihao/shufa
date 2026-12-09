@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星树书房 · 生成</title>
-<meta name="description" content="选好繁简与纸样，把这首诗写成一幅小楷。">
+<meta name="description" content="选好繁简与纸样，把这篇诗文写成一幅小楷。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="星树书房 · 写成小楷">
-<meta property="og:description" content="选好繁简与纸样，把这首诗写成一幅小楷。">
+<meta property="og:description" content="选好繁简与纸样，把这篇诗文写成一幅小楷。">
 <meta property="og:image" content="https://shufa.hoshikihao.com/assets/share-card.jpg">
 <!-- 不写 og:url：固定地址会丢掉 ?id=，而缺 id 时本页跳回选诗页 -->
 <link rel="icon" href="assets/logo.png">
@@ -42,6 +42,7 @@ legend { padding: 0; margin-bottom: 14px; font-size: 14px; letter-spacing: .3em;
 .go button { min-height: 56px; border: none; background: var(--ink); color: var(--paper); font-size: 18px; letter-spacing: .8em; padding: 0 0 0 .8em; }
 .go button:disabled { background: #8a8379; }
 .go p { margin: 0; font-size: 13px; letter-spacing: .12em; color: var(--muted); min-height: 1.5em; }
+.go p:empty { display: none; }
 .go p.warn { color: var(--accent); }
 
 .result { flex: 1 1 440px; max-width: 560px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 28px; }
@@ -78,7 +79,7 @@ legend { padding: 0; margin-bottom: 14px; font-size: 14px; letter-spacing: .3em;
 
   <main>
     <section class="settings" aria-label="书写设置">
-      <a class="back" id="back" href="poems.html">← 换一首诗</a>
+      <a class="back" id="back" href="poems.html">← 返回诗文</a>
 
       <div class="heading">
         <h1 id="title"></h1>
@@ -120,7 +121,6 @@ legend { padding: 0; margin-bottom: 14px; font-size: 14px; letter-spacing: .3em;
       <div class="go">
         <button type="button" id="generate" disabled>生成</button>
         <p id="status" aria-live="polite"></p>
-        <p>字体：<a href="https://dvbs2000.github.io/liuchunlin-shufa/" target="_blank" rel="noopener">刘春霖 AI 小楷书房</a> · 个人非商用免费。</p>
       </div>
     </section>
 
@@ -149,12 +149,12 @@ legend { padding: 0; margin-bottom: 14px; font-size: 14px; letter-spacing: .3em;
 
       <div class="actions" id="actions" hidden>
         <a class="btn-line" id="download" href="#">下载作品</a>
-        <a class="again" href="poems.html">再写一首</a>
+        <a class="again" href="poems.html">另选一篇</a>
         <a class="again" href="works.html">我的作品</a>
       </div>
     </section>
   </main>
 </div>
-<script type="module" src="js/page-create.js"></script>
+<script type="module" src="js/page-create.js?v=copy-review"></script>
 </body>
 </html>
