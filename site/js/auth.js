@@ -61,7 +61,7 @@ export async function signOut() {
     });
   }catch{ /* 先锁定本机，待联网后串行完成退出；不恢复旧账户。 */ }
 }
-export async function socialLogin(link=false) {
-  const result=await authRequest(link?'link-social':'sign-in/social',{provider:'google',callbackURL:location.origin+'/works.html'});
+export async function socialLogin() {
+  const result=await authRequest('sign-in/social',{provider:'google',callbackURL:location.origin+'/works.html'});
   if(!result.url)throw new Error('Google 登录暂不可用');location.assign(result.url);
 }

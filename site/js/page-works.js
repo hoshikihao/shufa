@@ -8,7 +8,7 @@ const el=(tag,props={},...kids)=>{const node=Object.assign(document.createElemen
 let epoch=0,urls=[],mode='login',google=false;
 const params=new URLSearchParams(location.search),resetToken=params.get('token');
 if(resetToken) {mode='reset';history.replaceState(null,'',location.pathname);}
-const errors={account_not_linked:'请先用原来的登录方式进入账户，再点击「绑定 Google」。',email_not_verified:'请先验证邮箱，再登录。'};
+const errors={account_not_linked:'此邮箱已使用其他方式注册，请使用原来的方式登录。',email_not_verified:'请先验证邮箱，再登录。'};
 if(params.get('error'))$('account-message').textContent=errors[params.get('error')]||'登录未完成，请重试。';
 
 async function render() {
@@ -59,7 +59,7 @@ async function accountUI() {
   const state=await getWorkContext(),signed=!!state.userId&&state.status!=='locked';
   $('guest-account').hidden=signed;$('signed-account').hidden=!signed;
   $('account-title').textContent=signed?(getUser()?.id===state.userId?getUser().email:'我的账户'):'账户';
-  $('google-login').hidden=!google||mode==='reset';$('link-google').hidden=!google;
+  $('google-login').hidden=!google||mode==='reset';
   $('sync-status').textContent=getSyncStatus()||(signed?'准备同步……':'未登录也能在本机保存；登录后自动合并已有作品。');
   $('storage-note').textContent=signed?'作品先保存在本机，再同步到当前账户；退出后隐藏该账户作品。':'未登录的作品只存在本机浏览器；清除浏览数据会一并清除，喜欢的请下载保存。';
 }
@@ -80,7 +80,6 @@ $('resend-verification').addEventListener('click',async()=>{
   try{await authRequest('send-verification-email',{email:$('account-email').value.trim(),callbackURL:location.origin+'/works.html'});$('account-message').textContent='验证邮件已请求发送，请检查收件箱。';}catch(error){$('account-message').textContent=error.message;}
 });
 $('google-login').addEventListener('click',()=>socialLogin().catch(error=>$('account-message').textContent=error.message));
-$('link-google').addEventListener('click',()=>socialLogin(true).catch(error=>$('account-message').textContent=error.message));
 $('account-logout').addEventListener('click',()=>signOut().then(()=>{accountUI();render();}));
 $('sync-now').addEventListener('click',()=>requestSync());
 window.addEventListener('workschange',render);window.addEventListener('accountchange',()=>{accountUI();render();});window.addEventListener('syncchange',accountUI);
