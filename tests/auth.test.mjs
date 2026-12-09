@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 import { schemaStatements } from './works-fixture.mjs';
 import { createAuth, requireAccount } from '../worker/auth.js';
 
@@ -24,12 +25,20 @@ async function fixture(google = false) {
     ...(body ? { body: JSON.stringify(body) } : {})
   }));
   const signup = (email = 'reader@example.com') => call('/sign-up/email', { name: '书友', email, password });
+  // Worker 的 ctx.waitUntil 允许邮件晚于 HTTP 响应完成，等待发送器而非猜响应时序。
+  const mail = async kind => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const message = messages.findLast(m => m.kind === kind);
+      if (message) return message;
+      await setTimeout(20);
+    }
+    assert.fail('账户邮件交给发送器');
+  };
   const verify = async () => {
-    const message = messages.findLast(m => m.kind === 'verify');
-    assert.ok(message, '验证邮件交给发送器');
+    const message = await mail('verify');
     return auth.handler(new Request(message.url));
   };
-  return { db, env, auth, call, signup, verify, messages, close: () => mf ? mf.dispose() : db.close() };
+  return { db, env, auth, call, signup, verify, mail, messages, close: () => mf ? mf.dispose() : db.close() };
 }
 
 test('未验证邮箱不能登录或访问私有作品，验证后可取得会话', async () => {
@@ -55,7 +64,7 @@ test('密码重置令牌并发消费只有一次成功，并撤销旧会话', as
     const login = await f.call('/sign-in/email', { email: 'reader@example.com', password });
     const cookie = login.headers.get('set-cookie');
     assert.equal((await f.call('/request-password-reset', { email: 'reader@example.com', redirectTo: origin + '/works.html' })).status, 200);
-    const message = f.messages.findLast(m => m.kind === 'reset');
+    const message = await f.mail('reset');
     assert.ok(message);
     // 重置邮件 URL 的路径末段是令牌，不输出它。
     const token = new URL(message.url).pathname.split('/').at(-1);

@@ -2,15 +2,16 @@
 
 ## Layout
 - `site/`：前端静态资源，由 Cloudflare Workers 静态资源托管
-  - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机与账户作品）、`404.html`（不存在的路径）
-  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品与账户归属存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
+  - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机与账户作品）、`privacy.html`（隐私与使用说明）、`404.html`（不存在的路径）
+  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品与账户归属存储，`js/auth.js` 账户交互，`js/sync.js` 私有作品同步，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
   - 页面专属样式写在该页 `<style>` 里
 - `design/`：设计稿与素材，只读参考；不往画布发布
 - `docs/`：原项目前端，只读参考，不改不删
 - `tools/`：本机工具，不部署，`site/` 不引用
+  - `local-worker.mjs`：仅供 `wrangler.local.jsonc` 使用的本地入口与内存假邮箱；生产入口不得引用
   - `writer.html`：自写诗文，字体由使用者从本机选取 TTF，只存在本机浏览器
   - `corpus/`：全集下载、规范化、导入与校验工具；下载数据、SQL 和数据库输出到仓库外的明确目录
-- `worker/`：只读诗库接口、账户与私有作品接口及各自独立的 D1 结构
+- `worker/`：`index.js` 路由与诗库查询，`auth.js` 认证，`mail.js` 验证/重置邮件，`works.js` 私有作品接口；`account-schema.sql` 仅用于独立账户 D1，其他诗库结构不得写入账户库
 - `tests/`：使用 Node.js 原生测试运行器验证导入、检索与接口
 - 临时脚本、截图放会话 scratchpad，不进仓库
 
@@ -46,7 +47,11 @@
 - 正文可压缩存储；导入后校验解压一致性、来源覆盖、稳定 ID、索引结果和查询计划
 
 ## Verification
-- 本地服务：`python3 -m http.server 8731 --directory site`，用内置浏览器逐页检查
+- 仅静态页面检查：`python3 -m http.server 8731 --bind 127.0.0.1 --directory site`；不得据此宣称诗库、认证或同步接口验证通过
+- 完整本地验证按 `README.md` 使用 `wrangler.local.jsonc`、独立临时状态目录、本地 D1/R2 与内存假邮箱；不得使用生产资源、真实邮件凭证或 `--remote`
+- 认证及同步浏览器测试必须使用独立临时浏览器资料；不得在用户真实浏览器会话登录测试账户；不得读取、迁移或清理用户原有作品
+- 本地入口只监听回环地址；假邮箱链接不得写入日志、截图或提交；重启后重新验证邮箱或重置流程
+- 运行 `npm test`；涉及认证运行时边界时，另按 `README.md` 生成 bundle 并执行 workerd/D1 认证测试；不得把 provider 替身测试当作真实 Google OAuth 验证
 - `tools/` 本地服务：仓库根目录运行 `python3 -m http.server 8732 --bind 127.0.0.1`，打开 `/tools/writer.html`
 - 动效在内置浏览器里检查，不凭 headless 截图判断
 - 手机排版在 iOS 模拟器（iPhone 17 Pro）检查

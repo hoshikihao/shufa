@@ -22,3 +22,9 @@ server/
 .wrangler/
 node_modules/
 *.sqlite
+
+# 本地凭证与按环境拆分的凭证文件
+.dev.vars
+.dev.vars.*
+.env
+.env.*

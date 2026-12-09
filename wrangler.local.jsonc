@@ -1,6 +1,6 @@
 {
   "name": "shufa-corpus-local",
-  "main": "worker/index.js",
+  "main": "tools/local-worker.mjs",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "preview_urls": false,
@@ -8,12 +8,23 @@
     "directory": "./site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/__local/*"]
   },
   "d1_databases": [{
     "binding": "DB",
     "database_name": "shufa-corpus-local",
     "database_id": "00000000-0000-0000-0000-000000000001",
     "remote": false
-  }]
+  }, {
+    "binding": "ACCOUNT_DB",
+    "database_name": "shufa-accounts-local",
+    "database_id": "00000000-0000-0000-0000-000000000002",
+    "remote": false
+  }],
+  "r2_buckets": [{
+    "binding": "WORK_IMAGES",
+    "bucket_name": "shufa-work-images-local",
+    "remote": false
+  }],
+  "dev": { "ip": "127.0.0.1", "port": 8787 }
 }
