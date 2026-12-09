@@ -20,7 +20,7 @@
     "database_id": "e5174809-7dd8-4447-a04b-37491f082123"
   }],
   "r2_buckets": [{ "binding": "WORK_IMAGES", "bucket_name": "shufa-work-images" }],
-  "vars": { "AUTH_URL": "https://shufa.hoshikihao.com" },
+  "vars": { "AUTH_URL": "https://shufa.hoshikihao.com", "MAIL_FROM": "星树书房 <no-reply@mail.shufa.hoshikihao.com>" },
   "routes": [{ "pattern": "shufa.hoshikihao.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true
