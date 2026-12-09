@@ -8,7 +8,7 @@ const definitions = {
   nalan: ['纳兰性德诗集', '清'], youmengying: ['幽梦影', '清'], shuimo: ['水墨唐诗', '唐'],
   daxue: ['大学', '先秦'], zhongyong: ['中庸', '先秦'], mengzi: ['孟子', '先秦'], lunyu: ['论语', '先秦'],
   'tang-selected': ['唐诗三百首（全唐诗选本）', '唐'], 'ci-selected': ['宋词三百首', '宋'],
-  'tang-supplement': ['唐诗补录', '唐'], featured: ['本站精选', ''],
+  'tang-supplement': ['唐诗补录', '唐'],
   baijiaxing: ['百家姓', '宋'], dizigui: ['弟子规', '清'], guwenguanzhi: ['古文观止', ''],
   qianjiashi: ['千家诗', ''], qianziwen: ['千字文', '南北朝'],
   'sanzijing-new': ['三字经（新版）', ''], 'sanzijing-traditional': ['三字经（传统版）', ''],
@@ -79,11 +79,4 @@ export function normalizeFile(path, data) {
   if (col.id === 'youmengying') data.forEach((node, i) => emit({ ...node, author_source: '幽梦影/README.md' }, '/' + i, '幽梦影·第' + (i + 1) + '则', '张潮', [node.content], [col.name, String(i + 1)]));
   else walk(data, '', [], col.id === 'caocao' ? '曹操' : '');
   return result;
-}
-
-export function normalizeFeatured(list) {
-  return list.map((p, i) => ({ collection: collection('featured'), title: p.t_trad, author: p.a_trad, originalAuthor: p.a_trad,
-    dynasty: p.cat === '唐诗' ? '唐' : p.cat === '宋词' ? '宋' : '', paragraphs: [p.c_trad], hierarchy: ['本站精选', p.cat],
-    source: { path: 'site/data/anthology.json', pointer: '/' + i, id: p.id }, metadata: { cat: p.cat },
-    editions: { simp: { title: p.t_simp, author: p.a_simp, paragraphs: [p.c_simp] }, trad: { title: p.t_trad, author: p.a_trad, paragraphs: [p.c_trad] } } }));
 }

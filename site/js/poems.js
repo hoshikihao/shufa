@@ -1,34 +1,6 @@
-// 诗库：读取 data/anthology.json，分类、搜索、正文分行
-
-import { annotateLegacyPoem } from './titles.js';
-
-export const CATS = ['唐诗', '宋词', '诗经楚辞', '古文名篇', '经文国学'];
+// 诗库：统一使用只读接口，旧标识由服务端核实映射。
 
 const HAN = /[㐀-鿿豈-﫿\u{20000}-\u{3134f}]/gu;
-
-let loading = null;
-
-// 全部诗词；每首加上 count（正文汉字数，不计标点）
-export function loadPoems() {
-  if (!loading) {
-    loading = Promise.all([fetch('data/anthology.json'), fetch('data/title-annotations.json')])
-      .then(async (responses) => {
-        for (const r of responses) if (!r.ok) throw new Error('诗库读取失败（' + r.status + '）');
-        return Promise.all(responses.map(r => r.json()));
-      })
-      .then(([list, titles]) => Promise.all(list.map(async (p) => ({ ...await annotateLegacyPoem(p, titles), count: (p.c_simp.match(HAN) || []).length }))));
-  }
-  return loading;
-}
-
-export function byCat(list, cat) {
-  return list.filter((p) => p.cat === cat);
-}
-
-// 诗题、作者、正文里包含关键词的，繁简都查
-export function search(list, q) {
-  return list.filter((p) => [p.t_simp, p.a_simp, p.c_simp, p.t_trad, p.a_trad, p.c_trad].some((s) => s.includes(q)));
-}
 
 // 竖排展示用的正文：诗词每句一行，古文、经文连排
 export function displayText(p) {
@@ -37,7 +9,7 @@ export function displayText(p) {
   return p.c_simp.replace(/([。！？])(?=.)/g, '$1\n');
 }
 
-// 全集仅按需取列表与单篇；精选仍由本机小诗库提供。
+// 列表和单篇均按需读取。
 export async function corpusRequest(path, { signal } = {}) {
   const response = await fetch('/api/' + path, { signal });
   if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('诗库暂时无法连接，请稍后重试');
@@ -47,7 +19,6 @@ export async function corpusRequest(path, { signal } = {}) {
 }
 
 export async function loadPoem(id, options = {}) {
-  if (/^p\d{4}$/.test(id || '')) return (await loadPoems()).find((p) => p.id === id) || null;
   if (!id) return null;
   return corpusRequest('poems/' + encodeURIComponent(id), options);
 }

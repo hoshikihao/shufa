@@ -22,7 +22,7 @@ function parseQuery(url, version) {
   const dynasty = dynastyLabel(rawDynasty);
   const limit = Number(url.searchParams.get('limit') || 12);
   if (!Number.isInteger(limit) || limit < 1 || limit > 24) throw new InputError('每页可取 1 至 24 条');
-  const key = JSON.stringify([2, q, scope, collection, dynasty, limit]);
+  const key = JSON.stringify([3, q, scope, collection, dynasty, limit]);
   let after = 0, rank = -1;
   const encoded = url.searchParams.get('cursor');
   if (encoded) {
@@ -39,9 +39,9 @@ function parseQuery(url, version) {
 
 // 来源和摘要只读辅助表及索引，不为列表读取或解压全文。
 const sourceColumns = `,
-  (SELECT count(*) FROM search_display v JOIN occurrences o ON o.poem=v.poem WHERE v.group_id=g.group_id AND o.collection<>'featured') source_count,
+  (SELECT count(*) FROM search_display v JOIN occurrences o ON o.poem=v.poem WHERE v.group_id=g.group_id) source_count,
   (SELECT json_group_array(DISTINCT c.name) FROM search_display v JOIN occurrences o ON o.poem=v.poem
-    JOIN collections c ON c.id=o.collection WHERE v.group_id=g.group_id AND o.collection<>'featured') source_names`;
+    JOIN collections c ON c.id=o.collection WHERE v.group_id=g.group_id) source_names`;
 
 async function listPoems(url, db, manifest) {
   const { q, scope, collection, dynasty, limit, key, after, rank } = parseQuery(url, manifest.version);
@@ -51,11 +51,20 @@ async function listPoems(url, db, manifest) {
   const exactTitle = titles ? 'coalesce(a.title_key,d.title_key)' : 'd.title_key';
   let results, total;
   if (!q && !collection && !dynasty) {
-    // 无筛选时，分组数量在回填时已校验；直接沿分组索引翻页。
+    // 默认完整篇目排在前面，其后沿分组索引连续读取；游标覆盖同一排序空间。
     total = manifest.search_groups;
-    ({ results } = await db.prepare('SELECT ' + displayColumns + ',g.group_id,5 rank,d.subtitle,d.preview' + sourceColumns +
-      ' FROM search_display g INDEXED BY search_display_group JOIN poems p ON p.n=g.poem JOIN search_display d ON d.poem=p.n' + annotationJoin +
-      ' WHERE g.group_id>? AND g.poem=g.group_id ORDER BY g.group_id LIMIT ?').bind(after, limit + 1).all());
+    const defaults = manifest.default_ids || [];
+    const values = defaults.length ? defaults.map((_, i) => '(' + (i + 1) + ',?)').join(',') : '(0,NULL)';
+    ({ results } = await db.prepare(`WITH chosen(position,id) AS (VALUES ${values}),
+      promoted AS (SELECT min(c.position) position,d.group_id FROM chosen c JOIN poems p ON p.id=c.id
+        JOIN search_display d ON d.poem=p.n GROUP BY d.group_id),
+      tail AS (SELECT group_id,group_id+12 position FROM search_display INDEXED BY search_display_group
+        WHERE group_id>? AND poem=group_id AND group_id NOT IN (SELECT group_id FROM promoted) ORDER BY group_id LIMIT ?),
+      page AS (SELECT * FROM tail UNION ALL SELECT group_id,position FROM promoted WHERE position>?),
+      ordered AS (SELECT * FROM page ORDER BY position LIMIT ?)
+      SELECT ` + displayColumns + ',g.group_id,g.position sort_id,5 rank,d.subtitle,d.preview' + sourceColumns +
+      ' FROM ordered g JOIN poems p ON p.n=g.group_id JOIN search_display d ON d.poem=p.n' + annotationJoin +
+      ' ORDER BY g.position').bind(...defaults, Math.max(0,after-12),limit+1,after,limit+1).all());
   } else {
     const params = [], where = [];
     let hits, relevance = 'h.hit';
@@ -102,8 +111,8 @@ async function listPoems(url, db, manifest) {
     total = count.total; results = page.results;
   }
   const last = results[limit - 1];
-  const next = results.length > limit ? btoa(encodeURIComponent(JSON.stringify({ v: manifest.version, key, after: last.group_id, rank: last.rank }))) : null;
-  return json({ total, items: results.slice(0, limit).map(({ n, group_id, rank, missing, source_names, ...p }) =>
+  const next = results.length > limit ? btoa(encodeURIComponent(JSON.stringify({ v: manifest.version, key, after: last.sort_id ?? last.group_id, rank: last.rank }))) : null;
+  return json({ total, items: results.slice(0, limit).map(({ n, group_id, sort_id, rank, missing, source_names, ...p }) =>
     ({ ...parseTitleParts(p), source_names: JSON.parse(source_names), dynasty: dynastyLabel(p.dynasty), missing: !!missing })), next, version: manifest.version });
 }
 
@@ -113,14 +122,14 @@ async function detailPoem(id, db, manifest) {
   const from = ' FROM poems p' + (manifest.title_schema === 1 ? titleJoin : '');
   let poem = await db.prepare('SELECT ' + displayColumns + ',p.body_blob' + from + ' WHERE p.id=?').bind(id).first();
   if (!poem) poem = await db.prepare('SELECT ' + displayColumns + ',p.body_blob' + from + ' WHERE p.n=(SELECT poem FROM aliases WHERE id=?)').bind(id).first();
-  if (!poem) return json({ error: '没有找到这篇诗文' }, 404);
+  if (!poem) return (/^p\d{4}$/.test(id) || manifest.retired_ids?.includes(id)) ? json({ error: '这个旧链接尚无可靠的完整版本，请重新搜索诗文' }, 410) : json({ error: '没有找到这篇诗文' }, 404);
   const body = await new Response(new Blob([new Uint8Array(poem.body_blob)]).stream().pipeThrough(new DecompressionStream('deflate'))).json();
   if (body.v !== 1 || !Array.isArray(body.original)) throw new Error('正文格式不正确');
   const { results } = await db.prepare('SELECT f.path,f.commit_sha,f.blob_sha,o.pointer,o.source_id,o.hierarchy,o.metadata,c.name collection,original.id poem_id FROM occurrences o JOIN poems original ON original.n=o.poem JOIN files f ON f.n=o.file JOIN collections c ON c.id=o.collection WHERE o.poem IN (SELECT poem FROM search_display WHERE group_id=(SELECT group_id FROM search_display WHERE poem=?)) ORDER BY (o.poem=?) DESC,o.n').bind(poem.n, poem.n).all();
   const sources = results.map((source) => {
     const { editions, ...metadata } = JSON.parse(source.metadata);
     const repo = source.path.startsWith('site/') ? 'https://github.com/hoshikihao/shufa' : 'https://github.com/chinese-poetry/chinese-poetry';
-    return { ...source, hierarchy: JSON.parse(source.hierarchy), metadata, url: repo + '/blob/' + source.commit_sha + '/' + source.path.split('/').map(encodeURIComponent).join('/') };
+    return { ...source, hierarchy: JSON.parse(source.hierarchy), metadata, url: metadata.source_url || repo + '/blob/' + source.commit_sha + '/' + source.path.split('/').map(encodeURIComponent).join('/') };
   });
   const { n, body_blob, missing, ...metadata } = poem;
   const paragraphs_simp = body.simp || body.original, paragraphs_trad = body.trad || body.original;
@@ -134,10 +143,10 @@ export default {
     if (!path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     if (request.method !== 'GET') return json({ error: '诗库只接受查询请求' }, 405);
     if (!['/api/poems', '/api/collections'].includes(path) && !/^\/api\/poems\/[^/]+$/.test(path)) return json({ error: '接口不存在' }, 404);
-    if (!env.DB) return json({ error: '全集诗库尚未连接，请先浏览精选' }, 503);
+    if (!env.DB) return json({ error: '诗库尚未连接，请稍后重试' }, 503);
     try {
       const row = await env.DB.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").first();
-      if (!row) return json({ error: '全集诗库尚未导入，请先浏览精选' }, 503);
+      if (!row) return json({ error: '诗库尚未导入，请稍后重试' }, 503);
       const manifest = JSON.parse(row.value);
       if (path === '/api/poems') return await listPoems(url, env.DB, manifest);
       if (path === '/api/collections') {

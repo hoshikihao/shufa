@@ -1,6 +1,7 @@
+import { legacyRecords } from './legacy-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeFile, normalizeFeatured, classifySource } from '../tools/corpus/normalize.mjs';
+import { normalizeFile, classifySource } from '../tools/corpus/normalize.mjs';
 import { buildCorpus } from '../tools/corpus/database.mjs';
 import { normalizeQuery, searchTokens } from '../worker/text.js';
 
@@ -61,7 +62,7 @@ test('原文版本、重复来源、复用源ID和精选别名均能追溯', () 
   const a = normalizeFile('全唐诗/poet.tang.0.json', [{ id: 'same-uuid', title: '靜夜思', author: '李白', paragraphs: ['床前看月光。'] }])[0];
   const b = { ...a, source: { ...a.source, path: '全唐诗/唐诗三百首.json' } };
   const c = normalizeFile('全唐诗/error/poet.tang.0.json', [{ id: 'same-uuid', title: '靜夜思', author: '李白', paragraphs: ['床前明月光。'], error_type: ['异文'] }])[0];
-  const featured = normalizeFeatured([{ id: 'p0001', cat: '唐诗', t_trad: '靜夜思', t_simp: '静夜思', a_trad: '李白', a_simp: '李白', c_trad: '床前看月光。', c_simp: '床前看月光。' }]);
+  const featured = legacyRecords([{ id: 'p0001', cat: '唐诗', t_trad: '靜夜思', t_simp: '静夜思', a_trad: '李白', a_simp: '李白', c_trad: '床前看月光。', c_simp: '床前看月光。' }]);
   const { db, report } = buildCorpus(':memory:', [...featured, a, b, c]);
   assert.equal(report.records, 2);
   assert.equal(report.occurrences, 4);
@@ -145,7 +146,7 @@ test('旧库回填只写独立副本，原表内容和稳定标识完整保留�
 });
 
 test('精选简体显示版相同也不能掩盖原文文字差异', () => {
-  const featured = normalizeFeatured([{ id: 'p0001', cat: '宋词', t_trad: '浣溪沙', t_simp: '浣溪沙', a_trad: '蘇軾', a_simp: '苏轼', c_trad: '九廻腸。', c_simp: '九回肠。' }]);
+  const featured = legacyRecords([{ id: 'p0001', cat: '宋词', t_trad: '浣溪沙', t_simp: '浣溪沙', a_trad: '蘇軾', a_simp: '苏轼', c_trad: '九廻腸。', c_simp: '九回肠。' }]);
   const other = normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '浣溪沙', author: '苏轼', paragraphs: ['九回肠。'] }]);
   const { db, report } = buildCorpus(':memory:', [...featured, ...other]);
   assert.equal(report.search_groups, 2);
@@ -171,8 +172,8 @@ test('题名校补拒绝正文漂移，独立副本升级不改变原表或覆�
   const { join } = await import('node:path');
   const root = mkdtempSync(join(tmpdir(), 'shufa-title-test-'));
   const path = join(root, 'before.sqlite'), output = join(root, 'after.sqlite');
-  const p = JSON.parse(readFileSync(new URL('../site/data/anthology.json', import.meta.url))).find(p => p.id === 'p0439');
-  const { db } = buildCorpus(path, normalizeFeatured([p]));
+  const p = JSON.parse(readFileSync(new URL('../docs/anthology.json', import.meta.url))).find(p => p.id === 'p0439');
+  const { db } = buildCorpus(path, legacyRecords([p]));
   // 构造与上一个已部署版本相同的输入库；只移除本测试自己创建的校补层。
   const manifest = JSON.parse(db.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get().value);
   for (const k of Object.keys(manifest)) if (k.startsWith('title_')) delete manifest[k];
@@ -187,7 +188,7 @@ test('题名校补拒绝正文漂移，独立副本升级不改变原表或覆�
   result.close();
   await assert.rejects(upgradeTitleCopy(path, output), /尚不存在/);
   await assert.rejects(upgradeTitleCopy(path, path), /尚不存在/);
-  const broken = buildCorpus(':memory:', normalizeFeatured([p])).db;
+  const broken = buildCorpus(':memory:', legacyRecords([p])).db;
   broken.exec('DROP TABLE title_search; DROP TABLE title_annotations');
   const bad = structuredClone(titleData); bad.entries.find(e => e.title.simp === '京口北固亭怀古').targets[0].body_sha256 = '0'.repeat(64);
   assert.throws(() => populateTitleAnnotations(broken, bad), /原文不一致/);

@@ -12,7 +12,7 @@ const traditional = Converter({ from: 'cn', to: 't' });
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const json = (s) => JSON.stringify(s);
 
-export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommit = '', onProgress = () => {} } = {}) {
+export function buildCorpus(filename, records, { sourceFiles = {}, onProgress = () => {} } = {}) {
   if (filename !== ':memory:' && existsSync(filename)) throw new Error('输出数据库已存在，请使用新路径：' + filename);
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;');
@@ -50,7 +50,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
       if (!files.has(p.source.path)) {
         const file = sourceFiles[p.source.path] || {};
         const fid = files.size + 1; files.set(p.source.path, fid);
-        db.prepare('INSERT INTO files VALUES(?,?,?,?)').run(fid, p.source.path, p.source.path.startsWith('site/') ? featuredCommit : SOURCE_COMMIT, file.sha || '');
+        db.prepare('INSERT INTO files VALUES(?,?,?,?)').run(fid, p.source.path, /^(site|tools)\//.test(p.source.path) ? '' : SOURCE_COMMIT, file.sha || '');
       }
       db.prepare('INSERT OR IGNORE INTO collections(id,name) VALUES(?,?)').run(p.collection.id, p.collection.name);
       const metadata = { ...p.metadata };
@@ -66,8 +66,7 @@ export function buildCorpus(filename, records, { sourceFiles = {}, featuredCommi
     db.exec('COMMIT');
     db.exec('UPDATE collections SET count=(SELECT count(*) FROM members WHERE members.collection=collections.id);');
     const report = { source_commit: SOURCE_COMMIT, converter: CONVERTER_VERSION, schema: 2, normalization: 2, records: seen.size, occurrences, duplicates: occurrences - seen.size,
-      normalized_groups: groups.size, missing, compressed_bytes: compressedBytes, featured_commit: featuredCommit,
-      featured_sha: sourceFiles['site/data/anthology.json']?.sha || '' };
+      normalized_groups: groups.size, missing, compressed_bytes: compressedBytes };
     report.dynasties = db.prepare("SELECT DISTINCT dynasty FROM poems WHERE dynasty<>'' ORDER BY dynasty").all().map((p) => p.dynasty);
     Object.assign(report, populateSearchDisplay(db), populateTitleAnnotations(db));
     report.order_hash = order.digest('hex');

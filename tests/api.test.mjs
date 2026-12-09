@@ -1,8 +1,10 @@
+import { legacyRecords } from './legacy-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCorpus } from '../tools/corpus/database.mjs';
-import { normalizeFile, normalizeFeatured } from '../tools/corpus/normalize.mjs';
+import { normalizeFile } from '../tools/corpus/normalize.mjs';
 import worker from '../worker/index.js';
+import { readFileSync } from 'node:fs';
 
 function binding(db) {
   const queries = [];
@@ -17,6 +19,25 @@ const records = [...normalizeFile('全唐诗/poet.tang.0.json', poems), ...norma
 const { db } = buildCorpus(':memory:', records);
 const env = { DB: binding(db), ASSETS: { fetch: () => new Response('static') } };
 const request = (path, options) => worker.fetch(new Request('https://shufa.test' + path, options), env);
+
+test('默认十二篇采用明确的统一ID，所有分页大小均连续且不重复', async () => {
+  const titles = ['春江花月夜','小石潭记','滕王阁序','兰亭集序','将进酒','水调歌头','定风波','念奴娇·赤壁怀古','陋室铭','爱莲说','锦瑟','岳阳楼记'];
+  const entries = normalizeFile('全唐诗/poet.tang.0.json', [...titles.map(title => ({ title,author:'作者',paragraphs:['测试排序正文。'] })), ...poems]);
+  const { db } = buildCorpus(':memory:', entries.reverse());
+  const ids = titles.map(title => db.prepare('SELECT id FROM poems WHERE title=?').get(title).id);
+  const row = db.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get();
+  db.prepare("UPDATE corpus_meta SET value=? WHERE key='manifest'").run(JSON.stringify({ ...JSON.parse(row.value), default_ids:ids }));
+  const env = { DB: binding(db) };
+  const get = async query => (await worker.fetch(new Request('https://shufa.test/api/poems'+query),env)).json();
+  try {
+    for (const limit of [1,5,12,24]) {
+      let cursor; const items=[];
+      do { const page=await get('?limit='+limit+(cursor?'&cursor='+encodeURIComponent(cursor):'')); assert.ok(page.items,JSON.stringify(page)); items.push(...page.items); cursor=page.next; } while(cursor);
+      assert.equal(items.length,40); assert.equal(new Set(items.map(p=>p.id)).size,40);
+      assert.deepEqual(items.slice(0,12).map(p=>p.t_simp),titles);
+    }
+  } finally { db.close(); }
+});
 
 test('全集按游标分页且不会重复，繁简查询一致', async () => {
   const first = await (await request('/api/poems?q=明月&limit=5')).json();
@@ -204,27 +225,11 @@ test('非空标点输入不会悄悄变成全库浏览', async () => {
 });
 
 
-test('列表来源不再显示本站精选，原始精选来源仍在详情中保留', async () => {
-  const featured = normalizeFeatured([
-    { id: 'p0001', cat: '宋词', t_simp: '永遇乐', t_trad: '永遇樂', a_simp: '苏轼', a_trad: '蘇軾', c_simp: '明月如霜。', c_trad: '明月如霜。' },
-    { id: 'p0002', cat: '宋词', t_simp: '独有篇', t_trad: '獨有篇', a_simp: '苏轼', a_trad: '蘇軾', c_simp: '好风如水。', c_trad: '好風如水。' }
-  ]);
-  const ci = normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜。'] }]);
-  const { db } = buildCorpus(':memory:', [...featured, ...ci]); const env = { DB: binding(db) };
-  const data = await (await worker.fetch(new Request('https://shufa.test/api/poems'), env)).json();
-  assert.deepEqual(data.items[0].source_names, ['宋词']); assert.equal(data.items[0].source_count, 1);
-  assert.deepEqual(data.items[1].source_names, []); assert.equal(data.items[1].source_count, 0);
-  const detail = await (await worker.fetch(new Request('https://shufa.test/api/poems/' + data.items[0].id), env)).json();
-  assert.equal(detail.sources.length, 2);
-  assert.ok(detail.sources.some(s => s.collection === '本站精选'));
-  db.close();
-});
-
 // 完整正文来自现有精选；检测补题缺失、误套同词牌和校补绕过分页的问题。
-const anthologyForTitles = JSON.parse((await import('node:fs')).readFileSync(new URL('../site/data/anthology.json', import.meta.url)));
+const anthologyForTitles = JSON.parse((await import('node:fs')).readFileSync(new URL('../docs/anthology.json', import.meta.url)));
 const targetForTitles = anthologyForTitles.find(p => p.c_simp.startsWith('千古江山'));
 const titleRecords = [
-  ...normalizeFeatured([targetForTitles]),
+  ...legacyRecords([targetForTitles]),
   ...normalizeFile('宋词/ci.song.0.json', [
     { rhythmic: '永遇乐', author: '辛弃疾', paragraphs: targetForTitles.c_simp.match(/[^。]+。/g) },
     { rhythmic: '永遇乐', author: '辛弃疾', paragraphs: ['千古江山，此为不同正文。'] },

@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { classifySource, normalizeFile, normalizeFeatured, SOURCE_COMMIT } from './normalize.mjs';
+import { classifySource, normalizeFile, SOURCE_COMMIT } from './normalize.mjs';
 import { buildCorpus } from './database.mjs';
+import { applyCatalog } from './catalog.mjs';
+import { supplementRecords, supplementSourceFiles } from './supplement.mjs';
 
 // node tools/corpus/import.mjs --source /path/to/source --tree /path/to/tree.json --output /path/to/new.sqlite
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, value, i, all) => i % 2 ? pairs : [...pairs, [value.replace(/^--/, ''), all[i + 1]]], []));
@@ -25,19 +26,17 @@ for (const item of tree.tree.filter((x) => x.type === 'blob' && x.path.endsWith(
   if (type.kind === 'quality') { quality.push(item.path); coverage.quality_files++; }
   else { bodies.push(item.path); coverage.body_files++; }
 }
-const featuredPath = new URL('../../site/data/anthology.json', import.meta.url);
-const featuredBytes = readFileSync(featuredPath);
-files['site/data/anthology.json'] = { sha: createHash('sha1').update('blob ' + featuredBytes.length + '\0').update(featuredBytes).digest('hex') };
-const featuredCommit = execFileSync('git', ['log', '-1', '--format=%H', '--', 'site/data/anthology.json'], { encoding: 'utf8' }).trim();
+Object.assign(files, supplementSourceFiles);
 function* records() {
-  yield* normalizeFeatured(JSON.parse(featuredBytes));
   // 主体先于选本和错误标记，复用源 ID 的兼容别名指向主体版本。
   const priority = (p) => /^全唐诗\/poet\./.test(p) || /^宋词\/ci\.song\./.test(p) ? 0 : 1;
   for (const path of [...bodies.sort((a, b) => priority(a) - priority(b) || a.localeCompare(b, 'en')), ...quality.sort()]) {
     yield* normalizeFile(path, JSON.parse(readFileSync(join(root, path))));
   }
+  yield* supplementRecords;
 }
-const { db, report } = buildCorpus(resolve(args.output), records(), { sourceFiles: files, featuredCommit, onProgress: (p) => console.log(JSON.stringify(p)) });
+const { db, report } = buildCorpus(resolve(args.output), records(), { sourceFiles: files, onProgress: (p) => console.log(JSON.stringify(p)) });
+Object.assign(report, applyCatalog(db));
 report.coverage = coverage;
 report.integrity = db.prepare('PRAGMA integrity_check').get().integrity_check;
 report.collections = db.prepare('SELECT * FROM collections ORDER BY id').all();

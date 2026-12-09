@@ -14,10 +14,3 @@ export function applyTitleAnnotation(poem, entry) {
     t_simp: full('simp'), t_trad: full('trad'),
     title_parts: { rhythmic: entry.rhythmic, title: entry.title, prologue: entry.prologue || null, status: entry.status, evidence: entry.evidence } };
 }
-
-export async function annotateLegacyPoem(poem, data) {
-  if (!data.entries.some(e => e.targets.some(t => t.id === poem.id))) return poem;
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(poem.c_trad.normalize('NFC')));
-  const hash = [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
-  return applyTitleAnnotation(poem, findTitleAnnotation(data, poem.id, poem.t_trad, poem.a_trad, hash));
-}

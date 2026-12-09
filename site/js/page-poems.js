@@ -5,7 +5,7 @@ import { reducedMotion } from './water.js';
 const $ = (id) => document.getElementById(id);
 const input = $('poemSearch'), listEl = $('list'), label = $('resultLabel'), empty = $('empty'), more = $('more');
 const params = new URLSearchParams(location.search);
-const state = { q: params.get('q') || '', id: params.get('id'), collection: params.get('collection') === 'featured' ? '' : params.get('collection') || '', dynasty: params.get('dynasty') || '', scope: params.get('scope') || 'all' };
+const state = { q: params.get('q') || '', id: params.get('id'), collection: params.get('collection') || '', dynasty: params.get('dynasty') || '', scope: params.get('scope') || 'all' };
 let remote = [], total = 0, next = null, readerPoem = null, queryController, readerController, collectionsPromise, composing = false;
 
 function syncUrl() {
@@ -20,7 +20,7 @@ function renderList() {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
     b.setAttribute('aria-current', String(p.id === state.id));
     for (const [cls, text] of [['t', p.t_simp], ['a', [p.a_simp || '未署名', p.dynasty].filter(Boolean).join(' · ')], ['n', p.missing ? '缺正文' : p.count + ' 字'],
-      ['s', p.title_parts?.prologue?.simp ? '题序：' + p.title_parts.prologue.simp : p.subtitle || p.preview], ['source', p.source_names.join(' · ') + (p.source_count > 1 ? ` · ${p.source_count} 个来源` : '')]]) {
+      ['s', p.title_parts?.prologue?.simp ? '题序：' + p.title_parts.prologue.simp : p.preview], ['source', p.source_names.join(' · ') + (p.source_count > 1 ? ` · ${p.source_count} 个来源` : '')]]) {
       if (!text) continue;
       const s = document.createElement('span'); s.className = cls; s.textContent = text; b.append(s);
     }
@@ -41,7 +41,7 @@ function clearReader(title = '请选择诗文', hint = '选中后在这里阅读
 }
 function renderReader(p) {
   readerPoem = p;
-  const sources = (p.sources || []).filter((source) => source.collection !== '本站精选');
+  const sources = [...(p.sources || [])];
   for (const evidence of p.title_parts?.evidence || []) sources.push({ ...evidence, collection: '题名校补 · ' + evidence.label, path: evidence.url });
   $('readerSources').hidden = !sources.length; $('readerSources').open = false;
   $('sourceSummary').textContent = `来源 · ${sources.length} 处`;
@@ -55,7 +55,7 @@ function renderReader(p) {
   $('poemTitle').textContent = p.t_simp;
   const prologue = p.title_parts?.prologue?.simp || '';
   $('poemPrologue').hidden = !prologue; $('poemPrologue').textContent = prologue ? '题序：' + prologue : '';
-  $('poemMeta').textContent = [p.a_simp || '未署名', p.dynasty || (p.cat === '本站精选' ? '' : p.cat), `${p.count} 字`].filter(Boolean).join(' · ');
+  $('poemMeta').textContent = [p.a_simp || '未署名', p.dynasty || p.cat, `${p.count} 字`].filter(Boolean).join(' · ');
   const parts = p.paragraphs_simp || [p.c_simp], long = p.count > 2000;
   $('poemText').textContent = long && parts.length > 1 ? parts.map((s, i) => `〔${i + 1}〕${s}`).join('\n') : displayText(p);
   $('poemText').scrollLeft = 0;
@@ -88,7 +88,7 @@ async function pick(id, scroll = false) {
 }
 async function ensureCollections() {
   if (!collectionsPromise) collectionsPromise = corpusRequest('collections').then((data) => {
-    for (const [id, entries] of [['collectionFilter', data.collections.filter((c) => c.id !== 'featured').map((c) => [c.id, c.name])], ['dynastyFilter', data.dynasties.map((d) => [d, d])]]) {
+    for (const [id, entries] of [['collectionFilter', data.collections.map((c) => [c.id, c.name])], ['dynastyFilter', data.dynasties.map((d) => [d, d])]]) {
       $(id).replaceChildren($(id).options[0], ...entries.map(([value, name]) => new Option(name, value)));
     }
     return data;

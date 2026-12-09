@@ -61,12 +61,6 @@
           "original_title": "江神子・江城子",
           "original_author": "苏轼",
           "body_sha256": "e96a10ebfd481ee99eabab2d5383ff702d548ca787ef5468081508a0145fc444"
-        },
-        {
-          "id": "p0423",
-          "original_title": "江神子·江城子",
-          "original_author": "蘇軾",
-          "body_sha256": "16ba0de904a3126397849e87de26e9456a2b7d80da85470ce48fad80dbcafb33"
         }
       ]
     },
@@ -101,12 +95,6 @@
           "original_title": "水龙吟",
           "original_author": "苏轼",
           "body_sha256": "65a97fbb8d4ad9cf91f7773822aa1347abd255f4f3cf60812ae7f379a693c54f"
-        },
-        {
-          "id": "p0417",
-          "original_title": "水龍吟",
-          "original_author": "蘇軾",
-          "body_sha256": "e451779e829718ec9c7a16a1e83e857f5d675ae302a9a5bfd27f8eef108412f8"
         }
       ]
     },
@@ -141,12 +129,6 @@
           "original_title": "永遇乐",
           "original_author": "辛弃疾",
           "body_sha256": "07b1c36097b7da6583b2facd769c03829a8496f929cf1e474d4b1484ec0c8b4f"
-        },
-        {
-          "id": "p0439",
-          "original_title": "永遇樂",
-          "original_author": "辛棄疾",
-          "body_sha256": "2d8d33fcd32b0c3cfe6526f3034d3321b1c35f63a6fd8235bed28e1b948d1229"
         }
       ]
     },
@@ -187,12 +169,6 @@
           "original_title": "水龙吟",
           "original_author": "辛弃疾",
           "body_sha256": "ff58d595e7c3b6802838d8590cdac7b16ba43f658aaf627e75e48bec6d197ecf"
-        },
-        {
-          "id": "p0587",
-          "original_title": "水龍吟",
-          "original_author": "辛棄疾",
-          "body_sha256": "c2977261785b34562ada109814e60567284a9eed21ceff1d62f8074d9fd08aee"
         }
       ]
     },
@@ -227,12 +203,6 @@
           "original_title": "菩萨蛮",
           "original_author": "辛弃疾",
           "body_sha256": "ffa3024b3861d652c2a2a8d235c6c1d8e7c1108a83ae3728e8a3c9356efdc117"
-        },
-        {
-          "id": "p0590",
-          "original_title": "菩薩蠻",
-          "original_author": "辛棄疾",
-          "body_sha256": "e17ecd7a376b9c8d225f1c00a29c1c64286980273a6ee58717097c9589e277f9"
         }
       ]
     },
@@ -267,12 +237,6 @@
           "original_title": "青玉案",
           "original_author": "辛弃疾",
           "body_sha256": "cd37fe8d8036b69bb07682d1a3c024f9fa07fb2f2bb5ab3ae10df940413b9015"
-        },
-        {
-          "id": "p0593",
-          "original_title": "青玉案",
-          "original_author": "辛棄疾",
-          "body_sha256": "902e8e7121ee3f0290e4acf8754b3af163d9ef668a56f073fc995b0c48e824f5"
         }
       ]
     },
@@ -307,12 +271,6 @@
           "original_title": "卜算子",
           "original_author": "苏轼",
           "body_sha256": "84ca933665543756c0635912110b7087ac520d606fab177289fffb0f2b088ef0"
-        },
-        {
-          "id": "p0420",
-          "original_title": "卜算子",
-          "original_author": "蘇軾",
-          "body_sha256": "6f92bf821ef371a07c2a8b6c0f9c1db803db7dbe652d43cef9a0567e7eba90c4"
         }
       ]
     },
@@ -347,12 +305,6 @@
           "original_title": "临江仙",
           "original_author": "苏轼",
           "body_sha256": "3fe95fc3c7587a179be2ba573ef6cd3b847c31726c91af2eeabdbdaaf4a8c126"
-        },
-        {
-          "id": "p0418",
-          "original_title": "臨江仙",
-          "original_author": "蘇軾",
-          "body_sha256": "90e38960d865c4830775ddb936ea707f14fb577353d8348e04bd048f88e59704"
         }
       ]
     },
@@ -387,12 +339,6 @@
           "original_title": "念奴娇",
           "original_author": "苏轼",
           "body_sha256": "6ced758f6e037981c9c60b9a67cd93edb1429778bf54ca19473fedfe375eaf8e"
-        },
-        {
-          "id": "p0008",
-          "original_title": "念奴嬌·赤壁懷古",
-          "original_author": "蘇軾",
-          "body_sha256": "cb053d30439127ad7fc563a49775d5a3b1ab5d7a55495b8b35b63031506bf180"
         }
       ]
     }

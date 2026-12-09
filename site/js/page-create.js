@@ -302,14 +302,14 @@ loadPoem(id).then((loaded) => {
   poem = loaded;
   // 没有指定诗或诗库里没有这首，回选诗页
   if (!poem) { location.replace('poems.html'); return; }
-  $('back').href = 'poems.html?' + (/^p\d{4}$/.test(poem.id) ? '' : 'scope=all&') + 'id=' + encodeURIComponent(poem.id);
+  $('back').href = 'poems.html?scope=all&id=' + encodeURIComponent(poem.id);
   if (poem.missing) throw new Error('原数据缺少正文，请返回诗文页选择其他作品');
   poem = selectParagraphs(poem, params.get('from'), params.get('to'));
   if (poem.count > 2000 && !poem.selection) throw new Error('篇幅较长，请返回诗文页明确选择段落后书写');
   document.title = `星树书房 · ${poem.t_simp}`;
   $('title').textContent = poem.t_simp;
   $('meta').textContent = `${poem.a_simp || '未署名'} · ${poem.dynasty || poem.cat} · ${poem.count} 字` + (poem.selection ? ` · 第 ${poem.selection.from}—${poem.selection.to} 段` : '');
-  $('back').href = 'poems.html?' + (/^p\d{4}$/.test(poem.id) ? '' : 'scope=all&') + 'id=' + encodeURIComponent(poem.id);
+  $('back').href = 'poems.html?scope=all&id=' + encodeURIComponent(poem.id);
   for (const r of radios) {
     r.checked = r.value === ui[r.name];
     r.addEventListener('change', onPick);

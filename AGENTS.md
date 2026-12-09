@@ -3,7 +3,7 @@
 ## Layout
 - `site/`：前端静态资源，由 Cloudflare Workers 静态资源托管
   - 页面：`index.html`（首页）、`poems.html`（选诗）、`create.html`（生成，`?id=` 指定诗）、`writer.html`（自写诗文）、`works.html`（我的：本机作品）、`404.html`（不存在的路径）
-  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库，`js/works.js` 本机作品存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）；`data/anthology.json` 诗库
+  - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品存储，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
   - 页面专属样式写在该页 `<style>` 里
 - `design/`：设计稿与素材，只读参考；不往画布发布
 - `docs/`：原项目前端，只读参考，不改不删
@@ -23,7 +23,7 @@
 - `site/404.html` 里的资源和链接写根路径（以 `/` 开头）
 - `site/` 的界面字体只用本站 `site/fonts/` 的思源宋体，不引用外部字体服务；字体样式表不阻塞渲染
 - 选诗生成与自写诗文共用 `site/js/calligraphy.js`，从 `site/fonts/` 按需载入刘春霖小楷繁简字体，在访问者浏览器排版并导出 PNG
-- `site/data/anthology.json` 与 `docs/anthology.json` 内容一致
+- 不部署或加载旧精选静态诗库；`docs/` 中的历史资料只作只读参考
 - 字体文件、打包文件不进仓库；`site/fonts/` 下的思源宋体切片和刘春霖小楷 v5.0 两份 `PersonalFree.ttf` 除外
 - 刘春霖小楷字体保留原文件名、内容和内嵌版权信息
 
@@ -35,7 +35,9 @@
 - 保持现有 IndexedDB 结构，兼容已有作品的查看、下载和再写
 
 ## Corpus
-- 保留 963 篇精选及其 `pXXXX` 标识；全集列表分页加载，选中后才取全文
+- 全集列表分页加载，选中后才取全文；不导入或展示本站精选来源
+- 旧精选标识仅映射到已核实的完整版本，无法可靠对应时明确不可用
+- 默认十二篇使用统一诗库的完整版本与明确顺序，不依赖旧精选标识
 - 上游数据固定到完整提交号，导入所有正文文集；保留原文、异文、选本关系、源标识及文件和 JSON 路径
 - 作者资料、排名、声律和加载配置不作为诗文；空正文保留记录并标记，不补写正文
 - 导入与查询使用同一繁简规范；正文检索使用预处理两字 FTS5 词项，不以通配 LIKE 全库扫描
