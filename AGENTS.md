@@ -6,7 +6,6 @@
   - `css/` 共用样式；`js/water.js` 水面与墨虾，`js/calligraphy.js` 共用字体排版，`js/poems.js` 诗库接口，`js/works.js` 本机作品与账户归属存储，`js/auth.js` 账户交互，`js/sync.js` 私有作品同步，`js/page-*.js` 各页逻辑；`assets/` 图片；`fonts/` 思源宋体切片（`css/fonts.css` 引用）
   - 页面专属样式写在该页 `<style>` 里
 - `design/`：设计稿与素材，只读参考；不往画布发布
-- `docs/`：原项目前端，只读参考，不改不删
 - `tools/`：本机工具，不部署，`site/` 不引用
   - `local-worker.mjs`：仅供 `wrangler.local.jsonc` 使用的本地入口与内存假邮箱；生产入口不得引用
   - `writer.html`：自写诗文，字体由使用者从本机选取 TTF，只存在本机浏览器
@@ -24,7 +23,7 @@
 - `site/404.html` 里的资源和链接写根路径（以 `/` 开头）
 - `site/` 的界面字体只用本站 `site/fonts/` 的思源宋体，不引用外部字体服务；字体样式表不阻塞渲染
 - 选诗生成与自写诗文共用 `site/js/calligraphy.js`，从 `site/fonts/` 按需载入刘春霖小楷繁简字体，在访问者浏览器排版并导出 PNG
-- 不部署或加载旧精选静态诗库；`docs/` 中的历史资料只作只读参考
+- 不部署或加载旧精选静态诗库；历史输入样本仅保留在测试夹具中
 - 字体文件、打包文件不进仓库；`site/fonts/` 下的思源宋体切片和刘春霖小楷 v5.0 两份 `PersonalFree.ttf` 除外
 - 刘春霖小楷字体保留原文件名、内容和内嵌版权信息
 

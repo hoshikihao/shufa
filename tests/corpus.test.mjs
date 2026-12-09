@@ -1,4 +1,4 @@
-import { legacyRecords } from './legacy-fixture.mjs';
+import { legacyRecords, legacyTitlePoem } from './legacy-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeFile, classifySource } from '../tools/corpus/normalize.mjs';
@@ -172,7 +172,7 @@ test('题名校补拒绝正文漂移，独立副本升级不改变原表或覆�
   const { join } = await import('node:path');
   const root = mkdtempSync(join(tmpdir(), 'shufa-title-test-'));
   const path = join(root, 'before.sqlite'), output = join(root, 'after.sqlite');
-  const p = JSON.parse(readFileSync(new URL('../docs/anthology.json', import.meta.url))).find(p => p.id === 'p0439');
+  const p = legacyTitlePoem;
   const { db } = buildCorpus(path, legacyRecords([p]));
   // 构造与上一个已部署版本相同的输入库；只移除本测试自己创建的校补层。
   const manifest = JSON.parse(db.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get().value);

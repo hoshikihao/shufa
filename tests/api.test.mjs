@@ -1,4 +1,4 @@
-import { legacyRecords } from './legacy-fixture.mjs';
+import { legacyRecords, legacyTitlePoem } from './legacy-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCorpus } from '../tools/corpus/database.mjs';
@@ -225,9 +225,8 @@ test('非空标点输入不会悄悄变成全库浏览', async () => {
 });
 
 
-// 完整正文来自现有精选；检测补题缺失、误套同词牌和校补绕过分页的问题。
-const anthologyForTitles = JSON.parse((await import('node:fs')).readFileSync(new URL('../docs/anthology.json', import.meta.url)));
-const targetForTitles = anthologyForTitles.find(p => p.c_simp.startsWith('千古江山'));
+// 历史完整正文样本检测补题缺失、误套同词牌和校补绕过分页的问题。
+const targetForTitles = legacyTitlePoem;
 const titleRecords = [
   ...legacyRecords([targetForTitles]),
   ...normalizeFile('宋词/ci.song.0.json', [

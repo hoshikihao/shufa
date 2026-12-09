@@ -17,7 +17,7 @@
 - `site/`：HTML、CSS、原生 JavaScript 与本站字体，无前端构建步骤。
 - `worker/`：同源诗库 API、Better Auth 认证、账户私有作品 API；诗库 D1 与账户 D1 分离，图片放私有 R2。
 - `tools/`：本机排版工具、诗库下载/导入工具和本地验证入口，不部署。
-- `tests/`：Node.js 原生测试；`docs/`、`design/` 是只读历史资料。
+- `tests/`：Node.js 原生测试及必要的历史输入样本；`design/` 是只读设计参考。
 - `AGENTS.md`：仓库工作规则。
 
 ## Prerequisites
@@ -138,7 +138,7 @@ unset SHUFA_AUTH_BUNDLE SHUFA_MINIFLARE_MODULE
 
 ## Sources and Rights
 
-- 本项目源自 [dvbs2000/liuchunlin-shufa](https://github.com/dvbs2000/liuchunlin-shufa)，原网站为 [刘春霖 AI 小楷书房](https://dvbs2000.github.io/liuchunlin-shufa/)。`docs/` 保留历史实现，仅作参考；当前站点功能以上述说明与 `site/`、`worker/` 为准。
+- 星树书房独立维护和发展，早期基于 [dvbs2000/liuchunlin-shufa](https://github.com/dvbs2000/liuchunlin-shufa) 开始开发；上游网站为 [刘春霖 AI 小楷书房](https://dvbs2000.github.io/liuchunlin-shufa/)。
 - 刘春霖 AI 小楷繁简 `PersonalFree.ttf` 的内嵌版权归“刘春霖AI小楷书房版权人（冷静）”；个人非商用免费，商业使用需向权利人取得授权。商业授权联系 `sdicfund@hotmail.com`。字体禁止修改、反编译、移除版权信息、改名或重打包；完整条件以原字体内嵌声明为准。此邮箱用于字体授权，不是本站自写文字的使用门槛。
 - 界面思源宋体切片遵循 [SIL Open Font License 1.1](site/fonts/OFL.txt)。
 - 主要诗库数据来自 [chinese-poetry/chinese-poetry](https://github.com/chinese-poetry/chinese-poetry)，固定来源版本，详情 API 提供原始文件与路径链接；使用时保留并核对相应来源条件。
