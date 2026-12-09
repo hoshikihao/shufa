@@ -82,7 +82,10 @@ async function commit(request,env,owner) {
   if(row.status==='pending') {
     if(!row.uploaded) fail('图片尚未上传完成',409);
     // 先检查对象存在，再用状态条件提交；并发删除仍会令 UPDATE 失效。
-    if(!await env.WORK_IMAGES.get(keyFor(row))) fail('图片尚未保存，请重试上传',409);
+    if(!await env.WORK_IMAGES.get(keyFor(row))) {
+      await statement(db,"UPDATE sync_works SET uploaded=0 WHERE owner=? AND id=? AND status='pending'",owner,row.id).run();
+      fail('图片尚未保存，请重试上传',409);
+    }
     await statement(db,"UPDATE sync_works SET status='active',touched_at=? WHERE owner=? AND id=? AND status='pending' AND uploaded=1",Date.now(),owner,row.id).run();
     row=await getWork(db,owner,row.id);activeResult(row);
   }

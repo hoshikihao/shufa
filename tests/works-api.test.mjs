@@ -123,3 +123,12 @@ test('R2 写入失败后可原操作重试，D1 提交失败不显示假成功',
     assert.equal((await f.request('/commits','POST',{opId:d.opId})).status,200);
   }finally{f.close();}
 });
+
+test('已上传图片丢失后清除上传标记，原操作能够重新上传和提交',async()=>{
+ const f=await setup();try{
+  const d=f.draft();await f.request('/intents','POST',d);await f.request('/uploads/'+d.opId,'PUT',png);f.images.clear();
+  assert.equal((await f.request('/commits','POST',{opId:d.opId})).status,409);
+  const retry=await(await f.request('/intents','POST',d)).json();assert.equal(retry.upload,true);
+  await f.request('/uploads/'+d.opId,'PUT',png);assert.equal((await f.request('/commits','POST',{opId:d.opId})).status,200);
+ }finally{f.close();}
+});

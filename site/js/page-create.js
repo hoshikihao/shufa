@@ -2,7 +2,8 @@
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoem, selectParagraphs } from './poems.js';
 import { loadFont, drawSheet, exportPng } from './calligraphy.js';
-import { saveWork } from './works.js';
+import { saveWork, getWorkContext } from './works.js';
+import { startSync } from './sync.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,6 +48,7 @@ function onPick(e) {
 }
 
 async function generate() {
+  const contextPromise = getWorkContext();
   ui.stage = 'loading';
   ui.error = '';
   show();
@@ -56,6 +58,7 @@ async function generate() {
   const delay = reducedMotion() ? 0 : MIN_WRITE_MS;
   let next = 'ready';
   try {
+    const context = await contextPromise;
     const render = async () => {
       await loadFont(ui.edition);
       const suffix = ui.edition === 'trad' ? 'trad' : 'simp';
@@ -81,7 +84,7 @@ async function generate() {
     download.download = `${poem.t_simp.replace(/[\\/:*?"<>|]/g, '')}_星树书房.${ui.format}`;
     next = 'done';
     // 存进「我的」；存不下时提示先下载，不影响这次展示
-    saveWork({ poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob, selection: poem.selection })
+    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob, selection: poem.selection }, context)
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
     ui.error = err.message || '本机排版失败，请重试';
@@ -298,6 +301,9 @@ const loop = (now) => { tick(now); requestAnimationFrame(loop); };
 // ———— 启动 ————
 
 const params = new URLSearchParams(location.search), id = params.get('id');
+if (['trad', 'simp'].includes(params.get('edition'))) ui.edition = params.get('edition');
+if (['clean', 'zhalan'].includes(params.get('style'))) ui.style = params.get('style');
+startSync();
 loadPoem(id).then((loaded) => {
   poem = loaded;
   // 没有指定诗或诗库里没有这首，回选诗页

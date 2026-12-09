@@ -57,7 +57,7 @@ export async function setWorkAccount(userId, status = userId ? 'authenticated' :
 export const getCursor = ownerId => transact('readonly', async s => (await request(s.meta.get('cursor:' + ownerId)))?.value || 0);
 export const getWork = id => transact('readonly', async s => {
   const state = await stateIn(s), work = await request(s.works.get(Number(id)));
-  return work && !work.deleted && ownerOf(work) === state.userId && state.status !== 'locked' ? work : null;
+  return work && !work.deleted && ownerOf(work) === (state.status === 'locked' ? null : state.userId) ? work : null;
 });
 export const listWorks = () => transact('readonly', async s => {
   const state = await stateIn(s), all = await request(s.works.getAll());
