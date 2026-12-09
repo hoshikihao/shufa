@@ -98,3 +98,99 @@ test('精简存储保留原文版本和短语位置，不保存未使用的分�
   assert.equal(db.prepare('SELECT count(*) n FROM poem_search WHERE poem_search MATCH ?').get('"' + searchTokens('李白') + '"').n, 2);
   db.close();
 });
+
+
+test('同文分组只合并繁简和分段差异，保留标点、异文和缺正文记录', () => {
+  const entries = normalizeFile('宋词/ci.song.0.json', [
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜。', '好风如水。'] },
+    { rhythmic: '永遇樂', author: '蘇軾', paragraphs: ['明月如霜。好風如水。'] },
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜，好风如水。'] },
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['𬘘明月如霜。好风如水。'] },
+    { rhythmic: '残题', author: '苏轼', paragraphs: [] },
+    { rhythmic: '殘題', author: '蘇軾', paragraphs: [] }
+  ]);
+  const { db, report } = buildCorpus(':memory:', entries);
+  const rows = db.prepare('SELECT poem,group_id FROM search_display ORDER BY poem').all();
+  assert.equal(report.search_groups, 5);
+  assert.equal(rows[0].group_id, rows[1].group_id);
+  assert.equal(new Set(rows.slice(2).map(r => r.group_id)).size, 4);
+  assert.notEqual(rows[2].group_id, rows[0].group_id);
+  db.close();
+});
+
+test('旧库回填只写独立副本，原表内容和稳定标识完整保留，拒绝覆盖', async () => {
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { upgradeSearchCopy } = await import('../tools/corpus/search-display.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'shufa-search-test-'));
+  const source = join(dir, 'source.sqlite'), output = join(dir, 'search.sqlite');
+  const { db } = buildCorpus(source, normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜。'] }]));
+  db.exec('DROP TABLE search_display');
+  const manifest = JSON.parse(db.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get().value);
+  delete manifest.search_schema; delete manifest.search_groups; delete manifest.search_hash;
+  db.prepare("UPDATE corpus_meta SET value=? WHERE key='manifest'").run(JSON.stringify(manifest));
+  const rows = db.prepare('SELECT * FROM poems').all(); db.close();
+  const before = readFileSync(source);
+  const result = await upgradeSearchCopy(source, output);
+  assert.equal(result.search_groups, 1);
+  assert.deepEqual(readFileSync(source), before);
+  const updated = new DatabaseSync(output, { readOnly: true });
+  assert.deepEqual(updated.prepare('SELECT * FROM poems').all(), rows);
+  assert.equal(updated.prepare('SELECT preview FROM search_display').get().preview, '明月如霜。');
+  updated.close();
+  await assert.rejects(upgradeSearchCopy(source, source), /独立/);
+  await assert.rejects(upgradeSearchCopy(source, output), /独立/);
+});
+
+test('精选简体显示版相同也不能掩盖原文文字差异', () => {
+  const featured = normalizeFeatured([{ id: 'p0001', cat: '宋词', t_trad: '浣溪沙', t_simp: '浣溪沙', a_trad: '蘇軾', a_simp: '苏轼', c_trad: '九廻腸。', c_simp: '九回肠。' }]);
+  const other = normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '浣溪沙', author: '苏轼', paragraphs: ['九回肠。'] }]);
+  const { db, report } = buildCorpus(':memory:', [...featured, ...other]);
+  assert.equal(report.search_groups, 2);
+  assert.equal(new Set(db.prepare('SELECT group_id FROM search_display').all().map(r => r.group_id)).size, 2);
+  db.close();
+});
+
+test('同文来源的真实题序可用于没有题序的代表记录', () => {
+  const records = normalizeFile('宋词/ci.song.0.json', [
+    { rhythmic: '浣溪沙', author: '苏轼', paragraphs: ['好風如水。'] },
+    { rhythmic: '浣溪沙', author: '苏轼', prologue: '徐州石潭谢雨，道上作。', paragraphs: ['好风如水。'] }
+  ]);
+  const { db } = buildCorpus(':memory:', records);
+  assert.deepEqual(db.prepare('SELECT subtitle FROM search_display ORDER BY poem').all().map(r => r.subtitle), ['徐州石潭谢雨，道上作。', '徐州石潭谢雨，道上作。']);
+  db.close();
+});
+
+test('题名校补拒绝正文漂移，独立副本升级不改变原表或覆盖旧库', async () => {
+  const { titleData, populateTitleAnnotations, upgradeTitleCopy } = await import('../tools/corpus/title-annotations.mjs');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'shufa-title-test-'));
+  const path = join(root, 'before.sqlite'), output = join(root, 'after.sqlite');
+  const p = JSON.parse(readFileSync(new URL('../site/data/anthology.json', import.meta.url))).find(p => p.id === 'p0439');
+  const { db } = buildCorpus(path, normalizeFeatured([p]));
+  // 构造与上一个已部署版本相同的输入库；只移除本测试自己创建的校补层。
+  const manifest = JSON.parse(db.prepare("SELECT value FROM corpus_meta WHERE key='manifest'").get().value);
+  for (const k of Object.keys(manifest)) if (k.startsWith('title_')) delete manifest[k];
+  db.prepare("UPDATE corpus_meta SET value=? WHERE key='manifest'").run(JSON.stringify(manifest));
+  db.exec('DROP TABLE title_search; DROP TABLE title_annotations'); db.close();
+  const before = readFileSync(path);
+  await upgradeTitleCopy(path, output);
+  assert.deepEqual(readFileSync(path), before);
+  const result = new DatabaseSync(output, { readOnly: true });
+  assert.equal(result.prepare('SELECT t_simp FROM title_annotations').get().t_simp, '永遇乐·京口北固亭怀古');
+  assert.equal(result.prepare('SELECT title FROM poems').get().title, '永遇樂');
+  result.close();
+  await assert.rejects(upgradeTitleCopy(path, output), /尚不存在/);
+  await assert.rejects(upgradeTitleCopy(path, path), /尚不存在/);
+  const broken = buildCorpus(':memory:', normalizeFeatured([p])).db;
+  broken.exec('DROP TABLE title_search; DROP TABLE title_annotations');
+  const bad = structuredClone(titleData); bad.entries.find(e => e.title.simp === '京口北固亭怀古').targets[0].body_sha256 = '0'.repeat(64);
+  assert.throws(() => populateTitleAnnotations(broken, bad), /原文不一致/);
+  assert.equal(broken.prepare("SELECT count(*) n FROM sqlite_master WHERE name='title_annotations'").get().n, 0);
+  broken.close();
+});

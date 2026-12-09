@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "rights": "人工核对的公版作品题名事实及来源链接；不收录来源网页的现代译注或赏析。原始语料沿用其既有授权。",
+  "entries": [
+    {
+      "key": "ci-title-1",
+      "rhythmic": {
+        "simp": "破阵子",
+        "trad": "破陣子"
+      },
+      "title": {
+        "simp": "为陈同甫赋壮词以寄之",
+        "trad": "為陳同甫賦壯詞以寄之"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "新华网·未来讲堂",
+          "url": "https://app.xinhuanet.com/news/article.html?articleId=2fd2d252-6777-4e2d-a378-9bcd6862b818",
+          "checked": "2026-12-09",
+          "note": "核对作者、完整词题及全文，保留原库句末标点。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:55690abfcd89bd2572285dc1fc4893b1",
+          "original_title": "破阵子",
+          "original_author": "辛弃疾",
+          "body_sha256": "be01e757c835a69ce60ea1de65e25b18e6adcf224a411dbe389f94a53ea8cb5f"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-2",
+      "rhythmic": {
+        "simp": "江城子",
+        "trad": "江城子"
+      },
+      "title": {
+        "simp": "乙卯正月二十日夜记梦",
+        "trad": "乙卯正月二十日夜記夢"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "澎湃新闻·夜读经典之夜",
+          "url": "https://m.thepaper.cn/newsDetail_forward_22976892",
+          "checked": "2026-12-09",
+          "note": "核对作者、词题及全文；原题江神子·江城子是词牌别名，不拆成词题，原题和断肠、肠断异文保留。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:93714420416f3901140418b3c86f9aae",
+          "original_title": "江神子·江城子",
+          "original_author": "蘇軾",
+          "body_sha256": "16ba0de904a3126397849e87de26e9456a2b7d80da85470ce48fad80dbcafb33"
+        },
+        {
+          "id": "cp:35c1825a19c943fdad5879b599bd5918",
+          "original_title": "江神子・江城子",
+          "original_author": "苏轼",
+          "body_sha256": "e96a10ebfd481ee99eabab2d5383ff702d548ca787ef5468081508a0145fc444"
+        },
+        {
+          "id": "p0423",
+          "original_title": "江神子·江城子",
+          "original_author": "蘇軾",
+          "body_sha256": "16ba0de904a3126397849e87de26e9456a2b7d80da85470ce48fad80dbcafb33"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-3",
+      "rhythmic": {
+        "simp": "水龙吟",
+        "trad": "水龍吟"
+      },
+      "title": {
+        "simp": "次韵章质夫杨花词",
+        "trad": "次韻章質夫楊花詞"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "中国作家网·千古深情《水龙吟》",
+          "url": "https://www.chinawriter.com.cn/n1/2021/0721/c404063-32164451.html",
+          "checked": "2026-12-09",
+          "note": "核对苏轼、次韵题名及似花还似非花起句与结尾；保留原文。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:0ffe01f91e83d4ca3b899370d98c46f7",
+          "original_title": "水龍吟",
+          "original_author": "蘇軾",
+          "body_sha256": "e451779e829718ec9c7a16a1e83e857f5d675ae302a9a5bfd27f8eef108412f8"
+        },
+        {
+          "id": "cp:af18f9b2cac87d5afbf6b16891782a29",
+          "original_title": "水龙吟",
+          "original_author": "苏轼",
+          "body_sha256": "65a97fbb8d4ad9cf91f7773822aa1347abd255f4f3cf60812ae7f379a693c54f"
+        },
+        {
+          "id": "p0417",
+          "original_title": "水龍吟",
+          "original_author": "蘇軾",
+          "body_sha256": "e451779e829718ec9c7a16a1e83e857f5d675ae302a9a5bfd27f8eef108412f8"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-4",
+      "rhythmic": {
+        "simp": "永遇乐",
+        "trad": "永遇樂"
+      },
+      "title": {
+        "simp": "京口北固亭怀古",
+        "trad": "京口北固亭懷古"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "新华网·未来讲堂",
+          "url": "https://app.xinhuanet.com/news/article.html?articleId=3f838883-cfee-44d9-8a86-d756437651a9",
+          "checked": "2026-12-09",
+          "note": "题名、作者及全文已核对；原库标点保留。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:28d21d4026cdb2e8c41ba131aa32fb35",
+          "original_title": "永遇樂",
+          "original_author": "辛棄疾",
+          "body_sha256": "2d8d33fcd32b0c3cfe6526f3034d3321b1c35f63a6fd8235bed28e1b948d1229"
+        },
+        {
+          "id": "cp:51d8a67f4f098354eabe17e5868dca59",
+          "original_title": "永遇乐",
+          "original_author": "辛弃疾",
+          "body_sha256": "07b1c36097b7da6583b2facd769c03829a8496f929cf1e474d4b1484ec0c8b4f"
+        },
+        {
+          "id": "p0439",
+          "original_title": "永遇樂",
+          "original_author": "辛棄疾",
+          "body_sha256": "2d8d33fcd32b0c3cfe6526f3034d3321b1c35f63a6fd8235bed28e1b948d1229"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-5",
+      "rhythmic": {
+        "simp": "水龙吟",
+        "trad": "水龍吟"
+      },
+      "title": {
+        "simp": "登建康赏心亭",
+        "trad": "登建康賞心亭"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "新华网·未来讲堂",
+          "url": "https://app.xinhuanet.com/news/article.html?articleId=25bba2f5-a422-4c52-acc6-e8b7cb194ad0",
+          "checked": "2026-12-09",
+          "note": "题名及作品身份已核对；原库有栏干、鲙及结尾缺字等版本差异，分别保留，不据此改正文。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:21fd0dc18cf09062891a958424fd5779",
+          "original_title": "水龍吟",
+          "original_author": "辛棄疾",
+          "body_sha256": "c2977261785b34562ada109814e60567284a9eed21ceff1d62f8074d9fd08aee"
+        },
+        {
+          "id": "cp:838b3e64ba4c7ab6673ecae9b06bc9ed",
+          "original_title": "水龙吟",
+          "original_author": "辛弃疾",
+          "body_sha256": "f26a9ef5f60f71dd6e051dae32a27733e54d585e0aa4951985b9c3711ca02c07"
+        },
+        {
+          "id": "cp:dcfa5e31556720f71ad89f00f212eb15",
+          "original_title": "水龙吟",
+          "original_author": "辛弃疾",
+          "body_sha256": "ff58d595e7c3b6802838d8590cdac7b16ba43f658aaf627e75e48bec6d197ecf"
+        },
+        {
+          "id": "p0587",
+          "original_title": "水龍吟",
+          "original_author": "辛棄疾",
+          "body_sha256": "c2977261785b34562ada109814e60567284a9eed21ceff1d62f8074d9fd08aee"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-6",
+      "rhythmic": {
+        "simp": "菩萨蛮",
+        "trad": "菩薩蠻"
+      },
+      "title": {
+        "simp": "书江西造口壁",
+        "trad": "書江西造口壁"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "四川大学中国俗文化研究所·王兆鹏论文摘要",
+          "url": "https://zgswh.scu.edu.cn/info/1175/3245.htm",
+          "checked": "2026-12-09",
+          "note": "核对作者、词题和郁孤台起句；原库西北是长安、毕竟江流去等异文保留。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:cabf9605c6bf298662c92df557c1fdcd",
+          "original_title": "菩薩蠻",
+          "original_author": "辛棄疾",
+          "body_sha256": "e17ecd7a376b9c8d225f1c00a29c1c64286980273a6ee58717097c9589e277f9"
+        },
+        {
+          "id": "cp:7af4d5893a6283168efef8a44e227d96",
+          "original_title": "菩萨蛮",
+          "original_author": "辛弃疾",
+          "body_sha256": "ffa3024b3861d652c2a2a8d235c6c1d8e7c1108a83ae3728e8a3c9356efdc117"
+        },
+        {
+          "id": "p0590",
+          "original_title": "菩薩蠻",
+          "original_author": "辛棄疾",
+          "body_sha256": "e17ecd7a376b9c8d225f1c00a29c1c64286980273a6ee58717097c9589e277f9"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-7",
+      "rhythmic": {
+        "simp": "青玉案",
+        "trad": "青玉案"
+      },
+      "title": {
+        "simp": "元夕",
+        "trad": "元夕"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "中国孔子网·青玉案（元夕）",
+          "url": "https://www.chinakongzi.org/content/2810_47305.html",
+          "checked": "2026-12-09",
+          "note": "核对作者栏目、词题及全文。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:5c28ef699d9cabc6d8b8959fc485fabd",
+          "original_title": "青玉案",
+          "original_author": "辛棄疾",
+          "body_sha256": "902e8e7121ee3f0290e4acf8754b3af163d9ef668a56f073fc995b0c48e824f5"
+        },
+        {
+          "id": "cp:0330e6aba64466cc29d2bdcb5c2882ba",
+          "original_title": "青玉案",
+          "original_author": "辛弃疾",
+          "body_sha256": "cd37fe8d8036b69bb07682d1a3c024f9fa07fb2f2bb5ab3ae10df940413b9015"
+        },
+        {
+          "id": "p0593",
+          "original_title": "青玉案",
+          "original_author": "辛棄疾",
+          "body_sha256": "902e8e7121ee3f0290e4acf8754b3af163d9ef668a56f073fc995b0c48e824f5"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-8",
+      "rhythmic": {
+        "simp": "卜算子",
+        "trad": "卜算子"
+      },
+      "title": {
+        "simp": "黄州定慧院寓居作",
+        "trad": "黃州定慧院寓居作"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "新华网·未来讲堂",
+          "url": "https://app.xinhuanet.com/news/article.html?articleId=e8cc0409-3694-484d-9ada-bacff346d701",
+          "checked": "2026-12-09",
+          "note": "核对作品与题名；原库时见、枫落吴江冷与核对页谁见、寂寞沙洲冷不同，保留原版本。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:33e05d390895ee29e851e5348ab114b9",
+          "original_title": "卜算子",
+          "original_author": "蘇軾",
+          "body_sha256": "6f92bf821ef371a07c2a8b6c0f9c1db803db7dbe652d43cef9a0567e7eba90c4"
+        },
+        {
+          "id": "cp:04f7ac7f99ad32e6bcd79f866a20921a",
+          "original_title": "卜算子",
+          "original_author": "苏轼",
+          "body_sha256": "84ca933665543756c0635912110b7087ac520d606fab177289fffb0f2b088ef0"
+        },
+        {
+          "id": "p0420",
+          "original_title": "卜算子",
+          "original_author": "蘇軾",
+          "body_sha256": "6f92bf821ef371a07c2a8b6c0f9c1db803db7dbe652d43cef9a0567e7eba90c4"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-9",
+      "rhythmic": {
+        "simp": "临江仙",
+        "trad": "臨江仙"
+      },
+      "title": {
+        "simp": "夜归临皋",
+        "trad": "夜歸臨皋"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "中国宋庆龄基金会·未来讲堂（澎湃号）",
+          "url": "https://www.thepaper.cn/newsDetail_forward_25194785",
+          "checked": "2026-12-09",
+          "note": "题名、作者及全文核对；余、馀版本分别保留。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:9aaa0ec509452b7bb615f15d8214373e",
+          "original_title": "臨江仙",
+          "original_author": "蘇軾",
+          "body_sha256": "90e38960d865c4830775ddb936ea707f14fb577353d8348e04bd048f88e59704"
+        },
+        {
+          "id": "cp:53a42ac9b7515bf971115f6564f556b7",
+          "original_title": "临江仙",
+          "original_author": "苏轼",
+          "body_sha256": "3fe95fc3c7587a179be2ba573ef6cd3b847c31726c91af2eeabdbdaaf4a8c126"
+        },
+        {
+          "id": "p0418",
+          "original_title": "臨江仙",
+          "original_author": "蘇軾",
+          "body_sha256": "90e38960d865c4830775ddb936ea707f14fb577353d8348e04bd048f88e59704"
+        }
+      ]
+    },
+    {
+      "key": "ci-title-10",
+      "rhythmic": {
+        "simp": "念奴娇",
+        "trad": "念奴嬌"
+      },
+      "title": {
+        "simp": "赤壁怀古",
+        "trad": "赤壁懷古"
+      },
+      "status": "verified",
+      "evidence": [
+        {
+          "label": "香港教育局·指定文言经典学习材料教师参考资料选编",
+          "url": "https://www.edb.gov.hk/tc/curriculum-development/kla/chi-edu/nss-lang/settext-reference.html",
+          "checked": "2026-12-09",
+          "note": "核对苏轼、赤壁怀古及大江东去；樯橹、强虏和人生、人间等版本分别保留。"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cp:77ff06d9f65a43cc90e6ccc45eac8548",
+          "original_title": "念奴嬌·赤壁懷古",
+          "original_author": "蘇軾",
+          "body_sha256": "cb053d30439127ad7fc563a49775d5a3b1ab5d7a55495b8b35b63031506bf180"
+        },
+        {
+          "id": "cp:520b7c2d9691593bc43bbdb3435b0ec1",
+          "original_title": "念奴娇",
+          "original_author": "苏轼",
+          "body_sha256": "6ced758f6e037981c9c60b9a67cd93edb1429778bf54ca19473fedfe375eaf8e"
+        },
+        {
+          "id": "p0008",
+          "original_title": "念奴嬌·赤壁懷古",
+          "original_author": "蘇軾",
+          "body_sha256": "cb053d30439127ad7fc563a49775d5a3b1ab5d7a55495b8b35b63031506bf180"
+        }
+      ]
+    }
+  ]
+}

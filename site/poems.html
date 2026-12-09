@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星树书房 · 选诗</title>
-<meta name="description" content="保留 963 篇精选，按题目、作者和名句查阅古典诗文全集，选一篇写成小楷。">
+<meta name="description" content="按题目、作者和名句查阅古典诗文，选一篇写成小楷。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="星树书房 · 选诗">
-<meta property="og:description" content="保留 963 篇精选，按题目、作者和名句查阅古典诗文全集，选一篇写成小楷。">
+<meta property="og:description" content="按题目、作者和名句查阅古典诗文，选一篇写成小楷。">
 <meta property="og:image" content="https://shufa.hoshikihao.com/assets/share-card.jpg">
 <meta property="og:url" content="https://shufa.hoshikihao.com/poems">
 <link rel="icon" href="assets/logo.png">
@@ -22,15 +22,12 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 
 .catalog { flex: 1 1 300px; max-width: 480px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .search { display: flex; flex-direction: column; gap: 10px; }
-.scope { display: flex; gap: 24px; }
-.scope button { border: 0; border-bottom: 1px solid transparent; background: none; min-height: 44px; padding: 6px 0; font-size: 16px; }
-.scope button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .search-submit { align-self: flex-start; min-height: 44px; border: 0; border-bottom: 1px solid var(--ink); background: none; padding: 6px 0; }
 .filters { display: flex; gap: 12px; flex-wrap: wrap; }
 .filters label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 8px; font-size: 14px; }
 .filters select { min-width: 0; width: 100%; min-height: 44px; font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--rule); padding: 6px; }
 .selection { border-top: 1px solid var(--rule); padding-top: 16px; }
-.selection p, .sources { font-size: 13px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
+.selection p { font-size: 13px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
 .selection input { width: 5em; min-height: 44px; box-sizing: border-box; font: inherit; }
 .selection button { min-height: 44px; font: inherit; background: transparent; border: 1px solid var(--rule); }
 .selection-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -38,20 +35,23 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 #toCreate[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .search label { font-size: 14px; letter-spacing: .2em; color: var(--ink-soft); }
 .search input { font-family: inherit; font-size: 18px; letter-spacing: .1em; padding: 12px 4px; border: none; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); outline-offset: 4px; -webkit-appearance: none; appearance: none; }
-.cats { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.cats button { background: none; border: none; border-bottom: 1px solid transparent; padding: 10px 0; min-height: 44px; font-size: 16px; letter-spacing: .2em; color: var(--ink); }
-.cats button[aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.cats small { font-size: 12px; color: var(--muted); letter-spacing: .05em; margin-left: 6px; }
 .results { display: flex; flex-direction: column; gap: 6px; }
 .results .label { margin: 0 0 6px; font-size: 13px; letter-spacing: .15em; color: var(--muted); }
 .results ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--rule); }
 .results li { border-top: 1px solid var(--rule); }
-.results li button { width: 100%; display: flex; align-items: baseline; gap: 16px; padding: 16px 12px; min-height: 44px; border: none; background: transparent; text-align: left; }
+.results li button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px 16px; padding: 16px 12px; min-height: 44px; border: none; background: transparent; text-align: left; }
 .results li button[aria-current="true"] { background: rgba(35,33,29,.06); }
 .results li .t { flex: 1 1 auto; min-width: 0; font-size: 18px; letter-spacing: .18em; color: var(--ink); }
 .results li button[aria-current="true"] .t { color: var(--accent); }
-.results li .a { font-size: 14px; letter-spacing: .15em; color: var(--muted); white-space: nowrap; }
-.results li .n { font-size: 12px; letter-spacing: .05em; color: var(--muted); white-space: nowrap; min-width: 3.5em; text-align: right; }
+.results li .a { grid-column: 1 / -1; grid-row: 2; font-size: 14px; letter-spacing: .15em; color: var(--muted); white-space: nowrap; }
+.results li .n { grid-column: 2; grid-row: 1; font-size: 12px; letter-spacing: .05em; color: var(--muted); white-space: nowrap; min-width: 3.5em; text-align: right; }
+.results li .s { grid-column: 1 / -1; font-size: 14px; line-height: 1.8; color: var(--ink-soft); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.results li .source { grid-column: 1 / -1; font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.search-hint { margin: 0; font-size: 12px; line-height: 1.8; color: var(--muted); }
+.reader-sources { font-size: 13px; line-height: 1.8; color: var(--muted); }
+.reader-sources summary { cursor: pointer; min-height: 44px; display: list-item; }
+.reader-sources ul { margin: 0; padding-left: 1.5em; }
+.reader-sources a { display: inline-block; padding: 8px 0; color: inherit; }
 .results .empty { margin: 0; padding: 24px 12px; font-size: 15px; letter-spacing: .12em; color: var(--muted); }
 .results .more { align-self: flex-start; margin-top: 12px; background: none; border: none; border-bottom: 1px solid var(--ink); padding: 10px 2px; min-height: 44px; font-size: 15px; letter-spacing: .3em; }
 .custom { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px dashed rgba(35,33,29,.35); text-decoration: none; }
@@ -90,32 +90,27 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
   <main>
     <div class="title-row">
       <h1>选一诗文</h1>
-      <p>精选 963 篇，或从全集中寻找诗文</p>
     </div>
 
     <div class="columns">
       <section class="catalog" aria-label="诗目">
-        <div class="scope" role="group" aria-label="诗库范围">
-          <button id="scopeFeatured" type="button" aria-pressed="true">精选</button>
-          <button id="scopeCorpus" type="button" aria-pressed="false">全集</button>
-        </div>
         <form class="search" id="searchForm">
           <label for="poemSearch">搜索</label>
-          <input id="poemSearch" type="search" placeholder="诗题、作者或名句" enterkeyhint="search" autocomplete="off">
-          <button class="search-submit" id="searchSubmit" type="submit" hidden>查找</button>
+          <input id="poemSearch" type="search" placeholder="诗题、作者或名句" enterkeyhint="search" autocomplete="off" aria-describedby="searchHint">
+          <p class="search-hint" id="searchHint"></p>
+          <button class="search-submit" id="searchSubmit" type="submit">查找</button>
         </form>
-        <div class="filters" id="corpusFilters" hidden>
+        <div class="filters" id="corpusFilters">
+          <label>搜索范围<select id="scopeFilter"><option value="all">全部</option><option value="title">题目</option><option value="author">作者</option><option value="body">正文</option></select></label>
           <label>文集<select id="collectionFilter"><option value="">全部文集</option></select></label>
           <label>朝代<select id="dynastyFilter"><option value="">全部朝代</option></select></label>
         </div>
 
-        <div class="cats" id="cats" role="group" aria-label="诗词分类"></div>
-
         <div class="results">
-          <p class="label" id="resultLabel" aria-live="polite">正在取诗库……</p>
+          <p class="label" id="resultLabel" aria-live="polite">正在读取诗库……</p>
           <ul id="list"></ul>
-          <p class="empty" id="empty" hidden>没有找到这首诗，换个字词试试。</p>
-          <button type="button" class="more" id="more" hidden>再看 12 首</button>
+          <p class="empty" id="empty" hidden>没有找到诗文，换个关键词试试。</p>
+          <button type="button" class="more" id="more" hidden>加载更多</button>
         </div>
 
         <a class="custom" href="writer.html">
@@ -128,6 +123,7 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
         <div class="head">
           <h2 id="poemTitle"></h2>
           <p class="meta" id="poemMeta"></p>
+          <p class="meta" id="poemPrologue" hidden></p>
         </div>
         <div class="sheet">
           <div class="text" id="poemText" tabindex="0" aria-label="全文"></div>
@@ -142,7 +138,10 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
           <p id="selectionSummary" aria-live="polite"></p>
           <p class="selection-preview" id="selectionPreview" hidden></p>
         </div>
-        <details class="sources" id="poemSources" hidden><summary>文集与来源</summary><div id="sourceList"></div><p>诗文数据来自 chinese-poetry，繁简转换使用 OpenCC。<a href="data/corpus-licenses.txt" target="_blank" rel="noopener">许可文本</a></p></details>
+        <details class="reader-sources" id="readerSources" hidden>
+          <summary id="sourceSummary">来源</summary>
+          <ul id="sourceList"></ul>
+        </details>
         <div class="foot">
           <p id="readerHint">下一步选择繁简与格式</p>
           <a class="btn-line" id="toCreate" href="create.html">写成小楷</a>
@@ -151,6 +150,6 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
     </div>
   </main>
 </div>
-<script type="module" src="js/page-poems.js"></script>
+<script type="module" src="js/page-poems.js?v=search-display-2"></script>
 </body>
 </html>

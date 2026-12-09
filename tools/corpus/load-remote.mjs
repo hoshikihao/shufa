@@ -20,8 +20,9 @@ export const conservativeUsage = (known, delta, measured) => ({
 });
 export const sameBudget = (entry, mode, day) => !!entry && (entry.mode || 'free') === mode && (mode === 'paid' || entry.day === day);
 export const safeAuthExpiry = (expiration, now = Date.now()) => Date.parse(expiration || '') > now + 60000;
-export function assertCapacity(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 0 || bytes > 500000000) throw new Error('容量未满足验收上限，停止导入且不发布');
+export function assertCapacity(bytes, mode = 'free') {
+  const limit = mode === 'paid' ? 10000000000 : 500000000;
+  if (!['free', 'paid'].includes(mode) || !Number.isFinite(bytes) || bytes < 0 || bytes > limit) throw new Error('容量未满足验收上限，停止导入且不发布');
 }
 export function assertTarget(status, metadata, expected) {
   if (status < 200 || status >= 300 || !metadata.success) throw new Error(`读取 D1 元数据失败（HTTP ${status}），请核实登录或网络后重试`);
@@ -84,7 +85,7 @@ async function main() {
   const metadataResponse = await fetch(endpoint.replace(/\/query$/, ''), { headers, signal: AbortSignal.timeout(30000) });
   const metadata = await metadataResponse.json();
   assertTarget(metadataResponse.status, metadata, binding.database_name);
-  assertCapacity(metadata.result.file_size);
+  assertCapacity(metadata.result.file_size, mode);
   const log = value => appendFileSync(journal, JSON.stringify({ at: new Date().toISOString(), ...value }) + '\n');
   async function post(batch) {
     const response = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ batch }), signal: AbortSignal.timeout(60000) });
@@ -105,8 +106,8 @@ async function main() {
   let history = [];
   try { history = readFileSync(journal, 'utf8').trim().split('\n').map(JSON.parse); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const previous = history.at(-1);
-  if (previous?.bytes !== undefined) assertCapacity(previous.bytes);
-  assertCapacity((await post([{ sql: 'SELECT 1' }]))[0].meta?.size_after);
+  if (previous?.bytes !== undefined) assertCapacity(previous.bytes, mode);
+  assertCapacity((await post([{ sql: 'SELECT 1' }]))[0].meta?.size_after, mode);
   let written = sameBudget(previous, mode, day) ? previous.written || 0 : 0, read = sameBudget(previous, mode, day) ? previous.read || 0 : 0;
   const initialUsage = await usage();
   const known = sameBudget(previous, mode, day) ? previous.accountEstimate || previous.reservedAccount || { written: 0, read: 0 } : { written: 0, read: 0 };
@@ -159,7 +160,7 @@ async function main() {
     const bytes = result.at(-1).meta.size_after;
     const accountEstimate = conservativeUsage({ written: accountWritten, read: accountRead }, { written: written - writtenAtRefresh, read: read - readAtRefresh }, { written: 0, read: 0 });
     log({ status: 'committed', checkpoint, mode, day, written, read, bytes, accountEstimate });
-    assertCapacity(bytes);
+    assertCapacity(bytes, mode);
     await delay(300);
     return bytes;
   }

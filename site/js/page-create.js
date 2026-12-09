@@ -34,7 +34,7 @@ function show() {
   for (const r of radios) r.disabled = stage === 'loading';
   btn.textContent = stage === 'loading' ? '书写中' : done ? '重写' : '生成';
   status.classList.toggle('warn', !!ui.error);
-  status.textContent = ui.error || (stage === 'loading' ? '首次书写需载入本站字体，请稍候' : '在本机排版，作品只保存在此浏览器');
+  status.textContent = ui.error || (stage === 'loading' ? '首次书写需载入本站字体，请稍候' : '');
   pondStage(stage);
 }
 
@@ -308,7 +308,7 @@ loadPoem(id).then((loaded) => {
   if (poem.count > 2000 && !poem.selection) throw new Error('篇幅较长，请返回诗文页明确选择段落后书写');
   document.title = `星树书房 · ${poem.t_simp}`;
   $('title').textContent = poem.t_simp;
-  $('meta').textContent = `${poem.a_simp || '未署名'} · ${poem.cat} · ${poem.count} 字` + (poem.selection ? ` · 第 ${poem.selection.from}—${poem.selection.to} 段` : '');
+  $('meta').textContent = `${poem.a_simp || '未署名'} · ${poem.dynasty || poem.cat} · ${poem.count} 字` + (poem.selection ? ` · 第 ${poem.selection.from}—${poem.selection.to} 段` : '');
   $('back').href = 'poems.html?' + (/^p\d{4}$/.test(poem.id) ? '' : 'scope=all&') + 'id=' + encodeURIComponent(poem.id);
   for (const r of radios) {
     r.checked = r.value === ui[r.name];

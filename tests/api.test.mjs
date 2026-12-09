@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCorpus } from '../tools/corpus/database.mjs';
-import { normalizeFile } from '../tools/corpus/normalize.mjs';
+import { normalizeFile, normalizeFeatured } from '../tools/corpus/normalize.mjs';
 import worker from '../worker/index.js';
 
 function binding(db) {
@@ -92,4 +92,187 @@ test('文集清单有覆盖统计，数据库不可用时返回503', async () =>
   assert.equal(env.DB.queries.slice(start).some((q) => /FROM poems/i.test(q.sql)), false);
   assert.equal((await worker.fetch(new Request('https://shufa.test/api/poems'), {})).status, 503);
   assert.equal(await (await request('/poems.html')).text(), 'static');
+});
+
+
+const searchRecords = [
+  ...normalizeFile('宋词/ci.song.0.json', [
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜，好风如水。', '清景无限。'] },
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['长忆别时，景疏楼上。'] },
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜，好风如水。', '𬘘清景无限。'] },
+    { rhythmic: '浣溪沙', author: '苏轼', prologue: '徐州石潭谢雨，道上作。', paragraphs: ['簌簌衣巾落枣花。'] },
+    { rhythmic: '明月如霜', author: '辛弃疾', paragraphs: ['怀苏轼，望明月。'] },
+    { rhythmic: '赠苏轼', author: '佚名', paragraphs: ['东坡。'] }
+  ]),
+  ...normalizeFile('宋词/宋词三百首.json', [
+    { rhythmic: '永遇樂', author: '蘇軾', paragraphs: ['明月如霜，好風如水。清景無限。'] }
+  ])
+];
+const searchDB = buildCorpus(':memory:', searchRecords).db;
+const searchEnv = { DB: binding(searchDB) };
+const searchRequest = async (query) => worker.fetch(new Request('https://shufa.test/api/poems?' + query), searchEnv);
+const searchData = async (query) => (await searchRequest(query)).json();
+
+test('总数按同文合并，异文和同作者不同作品保留，跨页计数不变', async () => {
+  const first = await searchData('q=永遇乐&limit=1');
+  assert.equal(first.total, 3);
+  const items = [...first.items]; let next = first.next;
+  while (next) {
+    const page = await searchData('q=永遇乐&limit=1&cursor=' + encodeURIComponent(next));
+    assert.equal(page.total, 3); items.push(...page.items); next = page.next;
+  }
+  assert.equal(items.length, 3);
+  assert.equal(new Set(items.map(p => p.id)).size, 3);
+  assert.deepEqual(items.map(p => p.preview), ['明月如霜，好风如水。', '长忆别时，景疏楼上。', '明月如霜，好风如水。']);
+  assert.equal(items[0].source_count, 2);
+  assert.deepEqual(new Set(items[0].source_names), new Set(['宋词', '宋词三百首']));
+  const detail = await (await worker.fetch(new Request('https://shufa.test/api/poems/' + items[0].id), searchEnv)).json();
+  assert.equal(detail.sources.length, 2);
+  assert.deepEqual(detail.paragraphs_simp, ['明月如霜，好风如水。', '清景无限。']);
+});
+
+test('作者按完整姓名统计，正文提及不计入作者，繁简和筛选一致', async () => {
+  assert.equal((await searchData('q=苏轼&scope=author')).total, 4);
+  assert.equal((await searchData('q=苏轼&scope=body')).total, 1);
+  assert.equal((await searchData('q=苏轼&scope=title')).total, 1);
+  assert.equal((await searchData('q=苏轼')).total, 6);
+  const simple = await searchData('q=苏轼&scope=author&collection=ci-selected&dynasty=宋');
+  const trad = await searchData('q=蘇軾&scope=author&collection=ci-selected&dynasty=宋代');
+  assert.equal(simple.total, 1); assert.deepEqual(simple.items, trad.items);
+  assert.equal((await searchData('q=苏&scope=author')).total, 0);
+  assert.equal((await searchData('q=龘龘')).total, 0);
+  assert.equal((await searchData('q=苏轼&scope=author&dynasty=唐')).total, 0);
+});
+
+test('完全匹配优先于正文，分页穿过不同相关性等级仍不漏不重', async () => {
+  let page = await searchData('q=明月如霜&limit=1');
+  assert.equal(page.total, 3); assert.equal(page.items[0].t_simp, '明月如霜');
+  const ids = page.items.map(p => p.id);
+  while (page.next) { page = await searchData('q=明月如霜&limit=1&cursor=' + encodeURIComponent(page.next)); ids.push(...page.items.map(p => p.id)); }
+  assert.equal(ids.length, 3); assert.equal(new Set(ids).size, 3);
+  const all = await searchData('q=明月如霜&limit=24');
+  assert.deepEqual(ids, all.items.map(p => p.id));
+});
+
+test('列表直接提供真实题序或首句，不传正文包，非法范围和跨范围游标失败', async () => {
+  const data = await searchData('q=浣溪沙');
+  assert.equal(data.items[0].subtitle, '徐州石潭谢雨，道上作。');
+  assert.equal(data.items[0].preview, '簌簌衣巾落枣花。');
+  assert.ok(!('body_blob' in data.items[0]));
+  assert.equal((await searchRequest('scope=unknown')).status, 400);
+  assert.equal((await searchRequest('q=月&scope=body')).status, 400);
+  const page = await searchData('q=永遇乐&limit=1');
+  assert.equal((await searchRequest('q=永遇乐&scope=title&limit=1&cursor=' + encodeURIComponent(page.next))).status, 400);
+});
+
+test('单字完全匹配题目和作者优先，跨相关性等级分页稳定', async () => {
+  const records = normalizeFile('全唐诗/poet.tang.0.json', [
+    { title: '月夜', author: '李白', paragraphs: ['山中。'] },
+    { title: '甲', author: '月明', paragraphs: ['山中。'] },
+    { title: '乙', author: '月', paragraphs: ['山中。'] },
+    { title: '月', author: '李白', paragraphs: ['山中。'] }
+  ]);
+  const { db } = buildCorpus(':memory:', records); const env = { DB: binding(db) };
+  let cursor, titles = [];
+  do {
+    const p = new URLSearchParams({ q: '月', limit: '1' }); if (cursor) p.set('cursor', cursor);
+    const data = await (await worker.fetch(new Request('https://shufa.test/api/poems?' + p), env)).json();
+    assert.equal(data.total, 4); titles.push(...data.items.map(p => p.t_simp)); cursor = data.next;
+  } while (cursor);
+  assert.deepEqual(titles, ['月', '乙', '月夜', '甲']);
+  const onlyTitles = await (await worker.fetch(new Request('https://shufa.test/api/poems?q=月&scope=title'), env)).json();
+  assert.deepEqual(onlyTitles.items.map(p => p.t_simp), ['月', '月夜']);
+  db.close();
+});
+
+test('通过原始ID读取同文详情仍保留该版本所属文集', async () => {
+  const id = searchDB.prepare('SELECT id FROM poems WHERE n=7').get().id;
+  const response = await worker.fetch(new Request('https://shufa.test/api/poems/' + id), searchEnv);
+  const detail = await response.json();
+  assert.equal(detail.cat, '宋词三百首');
+  assert.equal(detail.sources.length, 2);
+  assert.equal(detail.sources[0].poem_id, id);
+});
+
+test('非空标点输入不会悄悄变成全库浏览', async () => {
+  for (const scope of ['all', 'author', 'body']) {
+    const response = await searchRequest('q=' + encodeURIComponent('，。！？') + '&scope=' + scope);
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /文字/);
+  }
+  assert.equal((await searchRequest('q=  ')).status, 200);
+});
+
+
+test('列表来源不再显示本站精选，原始精选来源仍在详情中保留', async () => {
+  const featured = normalizeFeatured([
+    { id: 'p0001', cat: '宋词', t_simp: '永遇乐', t_trad: '永遇樂', a_simp: '苏轼', a_trad: '蘇軾', c_simp: '明月如霜。', c_trad: '明月如霜。' },
+    { id: 'p0002', cat: '宋词', t_simp: '独有篇', t_trad: '獨有篇', a_simp: '苏轼', a_trad: '蘇軾', c_simp: '好风如水。', c_trad: '好風如水。' }
+  ]);
+  const ci = normalizeFile('宋词/ci.song.0.json', [{ rhythmic: '永遇乐', author: '苏轼', paragraphs: ['明月如霜。'] }]);
+  const { db } = buildCorpus(':memory:', [...featured, ...ci]); const env = { DB: binding(db) };
+  const data = await (await worker.fetch(new Request('https://shufa.test/api/poems'), env)).json();
+  assert.deepEqual(data.items[0].source_names, ['宋词']); assert.equal(data.items[0].source_count, 1);
+  assert.deepEqual(data.items[1].source_names, []); assert.equal(data.items[1].source_count, 0);
+  const detail = await (await worker.fetch(new Request('https://shufa.test/api/poems/' + data.items[0].id), env)).json();
+  assert.equal(detail.sources.length, 2);
+  assert.ok(detail.sources.some(s => s.collection === '本站精选'));
+  db.close();
+});
+
+// 完整正文来自现有精选；检测补题缺失、误套同词牌和校补绕过分页的问题。
+const anthologyForTitles = JSON.parse((await import('node:fs')).readFileSync(new URL('../site/data/anthology.json', import.meta.url)));
+const targetForTitles = anthologyForTitles.find(p => p.c_simp.startsWith('千古江山'));
+const titleRecords = [
+  ...normalizeFeatured([targetForTitles]),
+  ...normalizeFile('宋词/ci.song.0.json', [
+    { rhythmic: '永遇乐', author: '辛弃疾', paragraphs: targetForTitles.c_simp.match(/[^。]+。/g) },
+    { rhythmic: '永遇乐', author: '辛弃疾', paragraphs: ['千古江山，此为不同正文。'] },
+    { rhythmic: '永遇乐', author: '苏轼', paragraphs: [targetForTitles.c_simp] },
+    { rhythmic: '水调歌头', author: '苏轼', prologue: '丙辰中秋，欢饮达旦，大醉，作此篇，兼怀子由。', paragraphs: ['明月几时有，把酒问青天。'] }
+  ])
+];
+const titleDB = buildCorpus(':memory:', titleRecords).db;
+const titleEnv = { DB: binding(titleDB) };
+const titleRequest = async (path) => (await worker.fetch(new Request('https://shufa.test/api/' + path), titleEnv)).json();
+test('校补词题进入标题搜索且同文合并，旧ID详情保留原题及校补依据', async () => {
+  for (const q of ['京口北固亭怀古', '京口北固亭懷古', '永遇乐·京口北固亭怀古']) {
+    const data = await titleRequest('poems?scope=title&q=' + encodeURIComponent(q) + '&limit=1');
+    assert.equal(data.total, 1);
+    assert.equal(data.items[0].t_simp, '永遇乐·京口北固亭怀古');
+    assert.equal(data.next, null);
+  }
+  for (const id of ['cp:28d21d4026cdb2e8c41ba131aa32fb35', 'cp:51d8a67f4f098354eabe17e5868dca59', targetForTitles.id]) {
+    const p = await titleRequest('poems/' + encodeURIComponent(id));
+    assert.equal(p.t_trad, '永遇樂·京口北固亭懷古');
+    assert.equal(p.original_t_simp, '永遇乐');
+    assert.equal(p.title_parts.rhythmic.simp, '永遇乐');
+    assert.equal(p.title_parts.title.simp, '京口北固亭怀古');
+    assert.ok(p.title_parts.evidence[0].url.startsWith('https://'));
+    assert.equal(p.c_simp.replace(/\s/gu, ''), targetForTitles.c_simp);
+  }
+});
+test('同作者同词牌的其他正文不套题，完整题序不能冒充词题', async () => {
+  const all = await titleRequest('poems?scope=title&q=永遇乐&limit=1');
+  const items = [...all.items]; let next = all.next;
+  while (next) {
+    const page = await titleRequest('poems?scope=title&q=永遇乐&limit=1&cursor=' + encodeURIComponent(next));
+    assert.equal(page.total, 3); items.push(...page.items); next = page.next;
+  }
+  assert.equal(new Set(items.map(p => p.id)).size, 3);
+  assert.equal(items.filter(p => p.t_simp.includes('京口')).length, 1);
+  const result = await titleRequest('poems?scope=title&q=水调歌头');
+  const p = await titleRequest('poems/' + encodeURIComponent(result.items[0].id));
+  assert.equal(p.t_simp, '水调歌头');
+  assert.equal(p.title_parts.title, null);
+  assert.equal(p.title_parts.status, 'unverified');
+  assert.equal(p.title_parts.prologue.simp, '丙辰中秋，欢饮达旦，大醉，作此篇，兼怀子由。');
+});
+
+test('非词文集的现代说明不提升为词题序', async () => {
+  const local = buildCorpus(':memory:', normalizeFile('水墨唐诗/test.json', [{ title: '蜀先主庙', author: '刘禹锡', prologue: '此诗歌颂了开国之君刘备的历史功绩。', paragraphs: ['天地英雄气，千秋尚凛然。'] }])).db;
+  const r = await worker.fetch(new Request('https://shufa.test/api/poems?q=蜀先主庙'), { DB: binding(local) });
+  const p = (await r.json()).items[0];
+  assert.equal(p.title_parts, null);
+  local.close();
 });
