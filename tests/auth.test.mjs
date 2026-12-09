@@ -8,13 +8,13 @@ import { createAuth, requireAccount } from '../worker/auth.js';
 // 若移除邮箱验证、一次性消费或会话撤销，这些真实认证请求必须失败。
 const origin = 'https://shufa.test';
 const password = 'local-test-password-42';
-async function fixture() {
+async function fixture(google = false) {
   const messages = [];
   const runtime = process.env.SHUFA_AUTH_BUNDLE ? await import(process.env.SHUFA_MINIFLARE_MODULE) : null;
   const mf = runtime ? new runtime.Miniflare(runtime.convertV4MiniflareOptions({ modules: true, modulesRoot: new URL('.', 'file://' + process.env.SHUFA_AUTH_BUNDLE).pathname, scriptPath: process.env.SHUFA_AUTH_BUNDLE, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['ACCOUNT_DB'], bindings: { AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters', MAIL_FROM: 'test@shufa.test' }, serviceBindings: { MAILER: async request => { messages.push(await request.json()); return Response.json({id:'local'}); } } })) : null;
   const db = mf ? await mf.getD1Database('ACCOUNT_DB') : new DatabaseSync(':memory:');
   try { for (const sql of schemaStatements(readFileSync(new URL('../worker/account-schema.sql', import.meta.url), 'utf8'))) await db.exec(sql); } catch (e) { if (mf) await mf.dispose(); throw e; }
-  const env = { ACCOUNT_DB: db, AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters',
+  const env = { ...(google ? { GOOGLE_CLIENT_ID:'local-client', GOOGLE_CLIENT_SECRET:'local-secret' } : {}), ACCOUNT_DB: db, AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters',
     MAILER: { async fetch(request) { messages.push(await request.json()); return Response.json({ id: 'local' }); } }, MAIL_FROM: 'test@shufa.test' };
   const nativeAuth = createAuth(env);
   await nativeAuth.$context;
@@ -87,4 +87,27 @@ test('账户关联要求显式登录，未知账户和错误 origin 均不能取
     const row = f.db instanceof DatabaseSync ? f.db.prepare('SELECT count(*) n FROM user WHERE email=?').get('same@example.com') : await f.db.prepare('SELECT count(*) n FROM user WHERE email=?').bind('same@example.com').first();
     assert.equal(row.n, 1);
   } finally { await f.close(); }
+});
+
+test('本地 provider 边界验证：禁止同邮箱隐式关联，显式绑定归属正确，未验证身份不能登录', { skip: !!process.env.SHUFA_AUTH_BUNDLE }, async()=>{
+ const f=await fixture(true);try{
+  let verified=true,email='reader@example.com';
+  const context=await f.auth.$context;
+  // 只替代第三方身份验证边界；账户建立、关联和会话均走真实 Better Auth 路由与数据库。
+  const provider=context.socialProviders.find(p=>p.id==='google');assert.ok(provider);
+  provider.options.verifyIdToken=async token=>token==='local-provider-token';
+  provider.getUserInfo=async()=>({user:{id:'google-local-id',name:'Local provider',email,emailVerified:verified},data:{sub:'google-local-id'}});
+  await f.signup();await f.verify();
+  const social={provider:'google',idToken:{token:'local-provider-token'},callbackURL:origin+'/works.html'};
+  const implicit=await f.call('/sign-in/social',social);assert.notEqual(implicit.status,200);assert.equal(f.db.prepare("SELECT count(*) n FROM account WHERE providerId='google'").get().n,0);
+  const login=await f.call('/sign-in/email',{email,password}),cookie=login.headers.get('set-cookie');
+  const owner=f.db.prepare('SELECT id FROM user WHERE email=?').get(email).id;
+  const linked=await f.call('/link-social',social,cookie);assert.equal(linked.status,200,await linked.clone().text());
+  assert.equal(f.db.prepare("SELECT userId FROM account WHERE providerId='google'").get().userId,owner);
+  const again=await f.call('/sign-in/social',social);assert.equal(again.status,200,await again.clone().text());
+  assert.equal((await again.json()).user.id,owner);
+  verified=false;email='unverified@example.com';
+  provider.getUserInfo=async()=>({user:{id:'unverified-google-id',name:'Unverified',email,emailVerified:false},data:{sub:'unverified-google-id'}});
+  const rejected=await f.call('/sign-in/social',social);assert.notEqual(rejected.status,200);assert.equal(rejected.headers.get('set-cookie'),null);
+ }finally{await f.close();}
 });

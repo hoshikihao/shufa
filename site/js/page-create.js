@@ -2,7 +2,7 @@
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoem, selectParagraphs } from './poems.js';
 import { loadFont, drawSheet, exportPng } from './calligraphy.js';
-import { saveWork, getWorkContext } from './works.js';
+import { saveWork, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
 
@@ -48,7 +48,7 @@ function onPick(e) {
 }
 
 async function generate() {
-  const contextPromise = getWorkContext();
+  const contextPromise = captureWorkContext();
   ui.stage = 'loading';
   ui.error = '';
   show();

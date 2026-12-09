@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import { mergeChanges, makeCreateOperation } from '../site/js/sync-state.js';
+const { mergeChanges, makeCreateOperation } = await import(process.env.SHUFA_SYNC_STATE_MODULE || '../site/js/sync-state.js');
 
 test('本机待删指纹覆盖拉取结果，旧别名不会重新出现',()=>{
  const local=[{id:1,ownerId:'a',syncId:'local',fingerprint:'same',deleted:true}];
@@ -20,4 +20,10 @@ test('新建队列固定观察游标，导入与显式生成区分，重试不�
  assert.equal(operation.baseCursor,7);assert.equal(operation.source,'create');
  const copy=structuredClone(operation);copy.attempts=3;assert.equal(copy.baseCursor,7);
  assert.equal(makeCreateOperation({id:2,syncId:'y',ownerId:'a'},11,'import').source,'import');
+});
+
+test('重试负载冻结正文、时间和图片资料，远端合并不改写已入队操作',()=>{
+ const work={id:1,ownerId:'a',syncId:'x',kind:'writer',title:'原题',text:'原文',time:7,imageHash:'hash',blob:new Blob(['png'])};
+ const op=makeCreateOperation(work,3,'import');work.time=99;work.title='远端题';
+ assert.equal(op.createdAt,7);assert.equal(op.metadata.title,'原题');assert.equal(op.metadata.text,'原文');assert.equal(op.size,3);
 });

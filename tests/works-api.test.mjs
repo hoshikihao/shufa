@@ -132,3 +132,44 @@ test('已上传图片丢失后清除上传标记，原操作能够重新上传�
   await f.request('/uploads/'+d.opId,'PUT',png);assert.equal((await f.request('/commits','POST',{opId:d.opId})).status,200);
  }finally{f.close();}
 });
+
+test('旧删除请求重放不能删除之后新生成同内容的图片',async()=>{
+ const f=await setup();try{
+  const old=await f.save(),operation={opId:id(),fingerprint:await fingerprintWork(old.d.metadata,old.d.imageHash)};
+  await f.request('/'+old.d.syncId,'DELETE',operation);
+  const page=await(await f.request('')).json(),fresh=await f.save({...f.draft(),baseCursor:page.nextCursor});
+  await f.request('/'+old.d.syncId,'DELETE',operation);
+  assert.equal((await f.request('/'+fresh.d.syncId+'/image')).status,200);
+ }finally{f.close();}
+});
+
+test('清理超时 pending 后保留身份，原操作可重新上传，失败清理可重试',async()=>{
+ const {cleanupPending}=await import('../worker/works.js');const f=await setup();try{
+  const d=f.draft();await f.request('/intents','POST',d);await f.request('/uploads/'+d.opId,'PUT',png);
+  f.env.ACCOUNT_DB.db.prepare('UPDATE sync_works SET touched_at=0').run();
+  const remove=f.env.WORK_IMAGES.delete;f.env.WORK_IMAGES.delete=async()=>{throw Error('injected cleanup failure');};
+  await assert.rejects(cleanupPending(f.env,Date.now()-86400001));f.env.WORK_IMAGES.delete=remove;
+  await cleanupPending(f.env,Date.now()-86400001);
+  const intent=await(await f.request('/intents','POST',d)).json();assert.equal(intent.upload,true);
+  assert.equal((await f.request('/uploads/'+d.opId,'PUT',png)).status,200);
+  assert.equal((await f.request('/commits','POST',{opId:d.opId})).status,200);
+  assert.equal(f.images.size,1);
+ }finally{f.close();}
+});
+
+test('已知旧别名的新删除操作不能影响之后重新生成的同内容作品',async()=>{
+ const f=await setup();try{
+  const old=await f.save(),fingerprint=await fingerprintWork(old.d.metadata,old.d.imageHash);
+  await f.request('/'+old.d.syncId,'DELETE',{opId:id(),fingerprint});
+  const page=await(await f.request('')).json(),fresh=await f.save({...f.draft(),baseCursor:page.nextCursor});
+  await f.request('/'+old.d.syncId,'DELETE',{opId:id(),fingerprint});
+  assert.equal((await f.request('/'+fresh.d.syncId+'/image')).status,200);
+ }finally{f.close();}
+});
+test('删除后从零拉取也不再返回已删正文，云端只保留摘要与墓碑',async()=>{
+ const f=await setup();try{
+  const {d}=await f.save();await f.request('/'+d.syncId,'DELETE',{opId:id(),fingerprint:await fingerprintWork(d.metadata,d.imageHash)});
+  const text=await(await f.request('')).text();assert.ok(!text.includes(d.metadata.text));
+  assert.ok(!f.env.ACCOUNT_DB.db.prepare('SELECT metadata FROM sync_works').get().metadata.includes(d.metadata.text));
+ }finally{f.close();}
+});

@@ -18,7 +18,7 @@ create index "verification_identifier_idx" on "verification" ("identifier");
 CREATE TABLE sync_works (
  owner TEXT NOT NULL, id TEXT NOT NULL, fingerprint TEXT NOT NULL, metadata TEXT NOT NULL,
  image_hash TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes>0 AND bytes<=20971520), created_at INTEGER NOT NULL,
- status TEXT NOT NULL CHECK(status IN ('pending','active','deleted','expired')), uploaded INTEGER NOT NULL DEFAULT 0,
+ image_epoch INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL CHECK(status IN ('pending','active','deleted','expired')), uploaded INTEGER NOT NULL DEFAULT 0,
  touched_at INTEGER NOT NULL, PRIMARY KEY(owner,id)
 );
 CREATE UNIQUE INDEX sync_live_fingerprint ON sync_works(owner,fingerprint) WHERE status IN ('pending','active');
@@ -39,10 +39,20 @@ CREATE TRIGGER sync_publish AFTER UPDATE OF status ON sync_works WHEN NEW.status
 END;
 CREATE TRIGGER sync_remove AFTER UPDATE OF status ON sync_works WHEN NEW.status='deleted' AND OLD.status!='deleted' BEGIN
  INSERT INTO sync_changes(owner,kind,id,fingerprint) VALUES(NEW.owner,'delete',NEW.id,NEW.fingerprint);
+ UPDATE sync_changes SET kind='redacted',metadata=NULL,created_at=NULL WHERE owner=NEW.owner AND id=NEW.id AND kind='upsert';
+ UPDATE sync_works SET metadata='{}' WHERE owner=NEW.owner AND id=NEW.id;
 END;
 CREATE TRIGGER sync_tombstone AFTER INSERT ON sync_changes WHEN NEW.kind='delete' BEGIN
  INSERT INTO sync_deleted(owner,fingerprint,revision) VALUES(NEW.owner,NEW.fingerprint,NEW.seq) ON CONFLICT(owner,fingerprint) DO UPDATE SET revision=excluded.revision;
 END;
 CREATE TRIGGER sync_operation_guard BEFORE INSERT ON sync_ops WHEN EXISTS(SELECT 1 FROM sync_ops WHERE owner=NEW.owner AND id=NEW.id AND (kind!=NEW.kind OR payload_hash!=NEW.payload_hash)) BEGIN
  SELECT RAISE(ABORT,'operation_conflict');
+END;
+
+CREATE TABLE sync_image_cleanup (image_key TEXT PRIMARY KEY);
+CREATE TRIGGER sync_retain_old_image AFTER UPDATE OF image_epoch ON sync_works WHEN NEW.image_epoch!=OLD.image_epoch BEGIN
+ INSERT OR IGNORE INTO sync_image_cleanup(image_key) VALUES(OLD.owner||'/'||OLD.id||'/'||OLD.image_hash||'/'||OLD.image_epoch);
+END;
+CREATE TRIGGER sync_queue_deleted_image AFTER UPDATE OF status ON sync_works WHEN NEW.status='deleted' AND OLD.status!='deleted' BEGIN
+ INSERT OR IGNORE INTO sync_image_cleanup(image_key) VALUES(OLD.owner||'/'||OLD.id||'/'||OLD.image_hash||'/'||OLD.image_epoch);
 END;

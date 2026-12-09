@@ -44,15 +44,21 @@ const ownerOf = w => w.ownerId || null;
 function sameState(current, ownerId, generation) {
   if (current.userId !== ownerId || current.generation !== generation || current.status === 'locked') throw new Error('账户已切换，旧同步结果已忽略');
 }
-export const getWorkContext = () => transact('readonly', stateIn);
-export async function setWorkAccount(userId, status = userId ? 'authenticated' : 'guest', pendingLogout = false) {
+export const getWorkContext = () => transact('readonly', async s => {
+  const state=await stateIn(s);
+  return { ...state, baseCursor: state.userId ? (await request(s.meta.get('cursor:'+state.userId)))?.value || 0 : 0 };
+});
+// 存储故障或旧标签阻塞不能阻止排版下载；无法确定归属时只下载、不保存。
+export const captureWorkContext = () => Promise.race([getWorkContext().catch(()=>null),new Promise(ok=>setTimeout(()=>ok(null),500))]);
+export async function setWorkAccount(userId, status = userId ? 'authenticated' : 'guest', pendingLogout = false, expectedGeneration) {
   const state = await transact('readwrite', async s => {
     const old = await stateIn(s);
+    if(expectedGeneration!==undefined&&old.generation!==expectedGeneration)return null;
     const generation = old.userId === userId && old.status !== 'locked' && status !== 'locked' ? old.generation : crypto.randomUUID();
     const next = { key: 'account', userId, status, generation, pendingLogout };
     await request(s.meta.put(next)); return next;
   });
-  notifyWorks('accountchange'); return state;
+  if(state)notifyWorks('accountchange'); return state;
 }
 export const getCursor = ownerId => transact('readonly', async s => (await request(s.meta.get('cursor:' + ownerId)))?.value || 0);
 export const getWork = id => transact('readonly', async s => {
@@ -69,14 +75,14 @@ async function prepareWork(work) {
     fingerprint: work.fingerprint || await fingerprintWork(workMetadata(work), imageHash) };
 }
 export async function saveWork(work, context) {
+  if(context===null)throw new Error('本机存储暂不可用，本次请下载保存');
   const captured = context || await getWorkContext();
   const prepared = await prepareWork({ ...work, time: work.time || Date.now(), ownerId: captured.status === 'locked' ? null : captured.userId, syncState: captured.userId ? 'pending' : 'local' });
   const id = await transact('readwrite', async s => {
     // 使用生成开始时的归属；切换后仍只进入原账户，不落到新账户。
     const key = await request(s.works.add(prepared));
     if (prepared.ownerId) {
-      const cursor = (await request(s.meta.get('cursor:' + prepared.ownerId)))?.value || 0;
-      await request(s.outbox.add(makeCreateOperation({ ...prepared, id: key }, work.baseCursor ?? cursor, 'create')));
+      await request(s.outbox.add(makeCreateOperation({ ...prepared, id: key }, captured.baseCursor, 'create')));
     }
     return key;
   });
@@ -84,7 +90,7 @@ export async function saveWork(work, context) {
 }
 export async function claimGuestWorks(ownerId) {
   const snapshots = await transact('readonly', async s => (await request(s.works.getAll())).filter(w => !ownerOf(w) && !w.deleted));
-  const prepared = await Promise.all(snapshots.map(prepareWork));
+  const prepared=[];for(const work of snapshots)prepared.push(await prepareWork(work));
   await transact('readwrite', async s => {
     const state = await stateIn(s); if (state.userId !== ownerId || state.status === 'locked') throw new Error('账户已切换');
     const cursor = (await request(s.meta.get('cursor:' + ownerId)))?.value || 0;
@@ -108,22 +114,26 @@ export async function deleteWork(id) {
     const ops = await request(s.outbox.getAll());
     for (const op of ops) if (op.ownerId === state.userId && op.workId === current.id) await request(s.outbox.delete(op.opId));
     await request(s.works.put({ ...work, deleted: true, syncState: 'pending' }));
-    await request(s.outbox.add({ opId: crypto.randomUUID(), kind: 'delete', ownerId: state.userId, workId: current.id, syncId: work.syncId, fingerprint: work.fingerprint }));
+    await request(s.outbox.add({ opId: crypto.randomUUID(), kind: 'delete', ownerId: state.userId, workId: current.id, syncId: work.syncId, fingerprint: work.fingerprint, baseCursor: (await request(s.meta.get('cursor:'+state.userId)))?.value||0 }));
   });
   notifyWorks(); notifyWorks('worksaved');
 }
 export const readOutbox = ownerId => transact('readonly', async s => (await request(s.outbox.getAll())).filter(o => o.ownerId === ownerId).sort((a,b) => (a.kind === 'delete' ? -1 : 1) - (b.kind === 'delete' ? -1 : 1)));
 export async function applySyncPage(ownerId, generation, page) {
-  await transact('readwrite', async s => {
+  const applied=await transact('readwrite', async s => {
     sameState(await stateIn(s), ownerId, generation);
+    const cursor=(await request(s.meta.get('cursor:'+ownerId)))?.value||0;
+    if((page.baseCursor!==undefined&&page.baseCursor!==cursor)||page.nextCursor<cursor)return false;
+    if(!page.items.length)return true;
     const all = await request(s.works.getAll()), queue = await request(s.outbox.getAll());
     const merged = mergeChanges(all, queue, page.items, ownerId);
-    for (const work of merged) await request(s.works.put(work));
+    for (const work of merged) {const old=work.id?all.find(w=>w.id===work.id):null;if(!old||Object.keys(work).some(key=>work[key]!==old[key]))await request(s.works.put(work));}
     const removed = new Set(page.items.filter(c => c.kind === 'delete').map(c => c.fingerprint));
     for (const op of queue) if (op.ownerId === ownerId && removed.has(op.fingerprint)) await request(s.outbox.delete(op.opId));
     await request(s.meta.put({ key: 'cursor:' + ownerId, value: page.nextCursor }));
+    return true;
   });
-  notifyWorks();
+  if(applied&&page.items.length)notifyWorks();return applied;
 }
 export async function finishOperation(op, generation, result) {
   await transact('readwrite', async s => {
@@ -133,6 +143,7 @@ export async function finishOperation(op, generation, result) {
     if (work && ownerOf(work) === op.ownerId) {
       if (op.kind === 'delete') await request(s.works.put({ ...work, deleted: true, blob: undefined, syncState: 'synced' }));
       else if (!work.deleted) await request(s.works.put({ ...work, canonicalId: result.syncId, syncState: 'synced' }));
+      else if(work.syncState==='duplicate')await request(s.works.put({...work,blob:undefined,syncState:'synced'}));
     }
     await request(s.outbox.delete(op.opId));
   });
@@ -145,3 +156,9 @@ export async function cacheWorkImage(id, ownerId, generation, blob) {
     if(work&&!work.deleted&&ownerOf(work)===ownerId) await request(s.works.put({...work,blob}));
   });
 }
+
+export const getQueuedWork = (op,generation) => transact('readonly',async s=>{
+  sameState(await stateIn(s),op.ownerId,generation);
+  const work=await request(s.works.get(op.workId));
+  return work&&ownerOf(work)===op.ownerId&&(!work.deleted||work.syncState==='duplicate')?work:null;
+});

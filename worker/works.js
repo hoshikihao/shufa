@@ -5,7 +5,7 @@ const reply = (data, status = 200) => Response.json(data, { status, headers: { '
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9-]{16,80}$/.test(value);
 const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const fail = (message, status = 400) => { throw new AccountError(message, status); };
-const keyFor = row => `${row.owner}/${row.id}/${row.image_hash}`;
+const keyFor = row => `${row.owner}/${row.id}/${row.image_hash}/${row.image_epoch}`;
 const statement = (db, sql, ...args) => db.prepare(sql).bind(...args);
 async function readBytes(request, limit) {
   if (!request.body) fail('请求内容为空');
@@ -71,7 +71,7 @@ async function upload(request, env, owner, opId) {
   const bytes=await readBytes(request,IMAGE_LIMIT);
   if (bytes.length!==row.bytes || ![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x) || await imageDigest(bytes)!==row.image_hash) fail('图片内容校验失败，请重试');
   await env.WORK_IMAGES.put(keyFor(row),bytes,{httpMetadata:{contentType:'image/png'}});
-  const updated=await statement(db,"UPDATE sync_works SET uploaded=1,touched_at=? WHERE owner=? AND id=? AND status='pending' RETURNING id",Date.now(),owner,row.id).first();
+  const updated=await statement(db,"UPDATE sync_works SET uploaded=1,touched_at=? WHERE owner=? AND id=? AND status='pending' AND image_epoch=? RETURNING id",Date.now(),owner,row.id,row.image_epoch).first();
   if (!updated) { const latest=await getWork(db,owner,row.id); if (latest?.status!=='active') { await env.WORK_IMAGES.delete(keyFor(row)); fail('作品已删除',410); } }
   return reply({ok:true});
 }
@@ -86,7 +86,7 @@ async function commit(request,env,owner) {
       await statement(db,"UPDATE sync_works SET uploaded=0 WHERE owner=? AND id=? AND status='pending'",owner,row.id).run();
       fail('图片尚未保存，请重试上传',409);
     }
-    await statement(db,"UPDATE sync_works SET status='active',touched_at=? WHERE owner=? AND id=? AND status='pending' AND uploaded=1",Date.now(),owner,row.id).run();
+    await statement(db,"UPDATE sync_works SET status='active',touched_at=? WHERE owner=? AND id=? AND status='pending' AND uploaded=1 AND image_epoch=?",Date.now(),owner,row.id,row.image_epoch).run();
     row=await getWork(db,owner,row.id);activeResult(row);
   }
   const result=activeResult(row);
@@ -94,28 +94,35 @@ async function commit(request,env,owner) {
   return reply(result);
 }
 async function remove(request,env,owner,syncId) {
-  const d=await readJson(request); if(!validId(d.opId)||!validHash(d.fingerprint)) fail('删除参数不正确');
-  const db=env.ACCOUNT_DB,hash=await imageDigest(new TextEncoder().encode(JSON.stringify([syncId,d.fingerprint])));
+  const d=await readJson(request),baseCursor=d.baseCursor??0;
+  if(!validId(d.opId)||!validHash(d.fingerprint)||!Number.isSafeInteger(baseCursor)||baseCursor<0) fail('删除参数不正确');
+  const db=env.ACCOUNT_DB,hash=await imageDigest(new TextEncoder().encode(JSON.stringify([syncId,d.fingerprint,baseCursor])));
   checkOperation(await getOp(db,owner,d.opId),'delete',hash);
   const alias=await statement(db,'SELECT * FROM sync_aliases WHERE owner=? AND id=?',owner,syncId).first();
   if(alias&&alias.fingerprint!==d.fingerprint) fail('删除内容与作品不一致',409);
-  const before=await statement(db,"SELECT * FROM sync_works WHERE owner=? AND fingerprint=? AND status IN ('pending','active')",owner,d.fingerprint).first();
-  const fresh='NOT EXISTS(SELECT 1 FROM sync_ops WHERE owner=? AND id=?)';
+  // 先在同一 batch 内冻结目标代；旧别名永远指向原代，未知别名不能跨过未观察的删除。
   await db.batch([
-    statement(db,`UPDATE sync_works SET status='deleted',uploaded=0,touched_at=? WHERE owner=? AND fingerprint=? AND status IN ('pending','active','expired') AND ${fresh}`,Date.now(),owner,d.fingerprint,owner,d.opId),
-    statement(db,`INSERT INTO sync_changes(owner,kind,id,fingerprint) SELECT ?,'delete',?,? WHERE ${fresh} AND NOT EXISTS(SELECT 1 FROM sync_deleted WHERE owner=? AND fingerprint=?)`,owner,syncId,d.fingerprint,owner,d.opId,owner,d.fingerprint),
-    statement(db,'INSERT INTO sync_aliases(owner,id,canonical,fingerprint) VALUES(?,?,?,?) ON CONFLICT(owner,id) DO NOTHING',owner,syncId,before?.id||null,d.fingerprint),
-    statement(db,"INSERT INTO sync_ops(owner,id,kind,payload_hash,canonical) VALUES(?,?,'delete',?,?) ON CONFLICT(owner,id) DO NOTHING",owner,d.opId,hash,before?.id||null)
+    statement(db,`INSERT INTO sync_ops(owner,id,kind,payload_hash,canonical)
+      SELECT ?,?,'delete',?,coalesce((SELECT canonical FROM sync_aliases WHERE owner=? AND id=?),
+        (SELECT id FROM sync_works WHERE owner=? AND fingerprint=? AND status IN ('pending','active')
+          AND NOT EXISTS(SELECT 1 FROM sync_aliases WHERE owner=? AND id=?)
+          AND NOT EXISTS(SELECT 1 FROM sync_deleted WHERE owner=? AND fingerprint=? AND revision>?) LIMIT 1))
+      ON CONFLICT(owner,id) DO NOTHING`,owner,d.opId,hash,owner,syncId,owner,d.fingerprint,owner,syncId,owner,d.fingerprint,baseCursor),
+    statement(db,`UPDATE sync_works SET status='deleted',uploaded=0,touched_at=? WHERE owner=? AND id=(SELECT canonical FROM sync_ops WHERE owner=? AND id=?) AND status IN ('pending','active','expired')`,Date.now(),owner,owner,d.opId),
+    statement(db,`INSERT INTO sync_changes(owner,kind,id,fingerprint) SELECT ?,'delete',?,? WHERE NOT EXISTS(SELECT 1 FROM sync_deleted WHERE owner=? AND fingerprint=?) AND NOT EXISTS(SELECT 1 FROM sync_works WHERE owner=? AND fingerprint=? AND status IN ('pending','active'))`,owner,syncId,d.fingerprint,owner,d.fingerprint,owner,d.fingerprint),
+    statement(db,'INSERT INTO sync_aliases(owner,id,canonical,fingerprint) SELECT ?,?,canonical,? FROM sync_ops WHERE owner=? AND id=? ON CONFLICT(owner,id) DO NOTHING',owner,syncId,d.fingerprint,owner,d.opId)
   ]);
-  checkOperation(await getOp(db,owner,d.opId),'delete',hash);
-  // 清理失败不影响删除生效；受控维护可再次清理，图片读取先检查 D1 状态。
-  if(before) { try { await env.WORK_IMAGES.delete(keyFor(before)); } catch {} }
+  const recorded=await getOp(db,owner,d.opId);checkOperation(recorded,'delete',hash);
+  const deleted=recorded.canonical?await getWork(db,owner,recorded.canonical):null;
+  if(deleted?.status==='deleted') {
+    try { await env.WORK_IMAGES.delete(keyFor(deleted)); await statement(db,'DELETE FROM sync_image_cleanup WHERE image_key=?',keyFor(deleted)).run(); } catch { /* 删除已生效，持久清理队列保留失败项。 */ }
+  }
   return reply({ok:true});
 }
 async function changes(url,env,owner) {
   const cursor=Number(url.searchParams.get('cursor')||0),limit=Number(url.searchParams.get('limit')||50);
   if(!Number.isSafeInteger(cursor)||cursor<0||!Number.isInteger(limit)||limit<1||limit>50) fail('分页参数不正确');
-  const {results}=await statement(env.ACCOUNT_DB,'SELECT * FROM sync_changes WHERE owner=? AND seq>? ORDER BY seq LIMIT ?',owner,cursor,limit+1).all();
+  const {results}=await statement(env.ACCOUNT_DB,"SELECT * FROM sync_changes WHERE owner=? AND seq>? AND kind!='redacted' ORDER BY seq LIMIT ?",owner,cursor,limit+1).all();
   const rows=results.slice(0,limit);
   return reply({items:rows.map(r=>({revision:r.seq,kind:r.kind,syncId:r.id,fingerprint:r.fingerprint,...(r.metadata?{metadata:JSON.parse(r.metadata),createdAt:r.created_at}:{})})), nextCursor:rows.at(-1)?.seq||cursor,hasMore:results.length>limit});
 }
@@ -149,10 +156,14 @@ export async function handleWorks(request,env,account) {
   }
 }
 
-// 仅供明确授权的维护调用，不暴露 HTTP 清理接口；先失效再删对象，防止并发提交。
+// 受控维护只轮换旧 pending 的对象代次，不丢弃操作身份；旧上传不能标记新代次完成。
 export async function cleanupPending(env,before) {
   if(!Number.isSafeInteger(before)||before>Date.now()-86400000) throw new Error('只清理超过一天的未完成上传');
-  const {results}=await statement(env.ACCOUNT_DB,"UPDATE sync_works SET status='expired',uploaded=0 WHERE status='pending' AND touched_at<? RETURNING *",before).all();
-  for(const row of results) await env.WORK_IMAGES.delete(keyFor(row));
+  const {results}=await statement(env.ACCOUNT_DB,"UPDATE sync_works SET image_epoch=image_epoch+1,uploaded=0,touched_at=? WHERE status='pending' AND touched_at<? RETURNING id",Date.now(),before).all();
+  const {results:garbage}=await statement(env.ACCOUNT_DB,'SELECT image_key FROM sync_image_cleanup LIMIT 1000').all();
+  for(const item of garbage) {
+    await env.WORK_IMAGES.delete(item.image_key);
+    await statement(env.ACCOUNT_DB,'DELETE FROM sync_image_cleanup WHERE image_key=?',item.image_key).run();
+  }
   return results.length;
 }

@@ -1,5 +1,5 @@
 import { getAccount, refreshAccount } from './auth.js';
-import { getCursor, getWork, getWorkContext, readOutbox, applySyncPage, finishOperation, cacheWorkImage } from './works.js';
+import { getCursor, getQueuedWork, getWorkContext, readOutbox, applySyncPage, finishOperation, cacheWorkImage } from './works.js';
 import { workMetadata } from './work-data.js';
 let running = null, timer = null, controller = null, started = false, failures = 0, text = '', reschedule = false;
 export const getSyncStatus = () => text;
@@ -23,7 +23,7 @@ async function pull(context) {
   let more=true;
   while(more) {
     const cursor=await getCursor(context.userId),page=await(await api('?cursor='+cursor,context)).json();
-    await applySyncPage(context.userId,context.generation,page);more=page.hasMore;
+    const accepted=await applySyncPage(context.userId,context.generation,{...page,baseCursor:cursor});more=!accepted||page.hasMore;
   }
 }
 async function synchronize() {
@@ -36,12 +36,12 @@ async function synchronize() {
     await check(context);
     try {
       if(op.kind==='delete') {
-        await api('/'+op.syncId,context,'DELETE',{opId:op.opId,fingerprint:op.fingerprint});
+        await api('/'+op.syncId,context,'DELETE',{opId:op.opId,fingerprint:op.fingerprint,baseCursor:op.baseCursor});
         await finishOperation(op,context.generation,{});continue;
       }
-      const work=await getWork(op.workId);if(!work||work.deleted)continue;
+      const work=await getQueuedWork(op,context.generation);if(!work)continue;
       if(!work.blob)throw new Error('本机原图暂时无法读取');
-      const intent=await(await api('/intents',context,'POST',{opId:op.opId,syncId:op.syncId,metadata:workMetadata(work),imageHash:work.imageHash,size:work.blob.size,createdAt:work.time,baseCursor:op.baseCursor,source:op.source})).json();
+      const intent=await(await api('/intents',context,'POST',{opId:op.opId,syncId:op.syncId,metadata:op.metadata,imageHash:op.imageHash,size:op.size,createdAt:op.createdAt,baseCursor:op.baseCursor,source:op.source})).json();
       if(intent.upload) await api('/uploads/'+op.opId,context,'PUT',work.blob);
       const committed=await(await api('/commits',context,'POST',{opId:op.opId})).json();
       await finishOperation(op,context.generation,committed);
