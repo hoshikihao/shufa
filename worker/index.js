@@ -150,6 +150,7 @@ export default {
           return new Response(response.body, { status: response.status, headers });
         }
         const account = await requireAccount(request, env, ctx);
+        if (request.headers.get('X-Shufa-Account') !== account.userId) return Response.json({ error: '账户已切换，请刷新后重试' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
         const { handleWorks } = await import('./works.js');
         return handleWorks(request, env, account);
       } catch (error) {
