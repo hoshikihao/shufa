@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import { schemaStatements } from './works-fixture.mjs';
 import { createAuth, requireAccount } from '../worker/auth.js';
 
 // 若移除邮箱验证、一次性消费或会话撤销，这些真实认证请求必须失败。
@@ -12,7 +13,7 @@ async function fixture() {
   const runtime = process.env.SHUFA_AUTH_BUNDLE ? await import(process.env.SHUFA_MINIFLARE_MODULE) : null;
   const mf = runtime ? new runtime.Miniflare(runtime.convertV4MiniflareOptions({ modules: true, modulesRoot: new URL('.', 'file://' + process.env.SHUFA_AUTH_BUNDLE).pathname, scriptPath: process.env.SHUFA_AUTH_BUNDLE, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['ACCOUNT_DB'], bindings: { AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters', MAIL_FROM: 'test@shufa.test' }, serviceBindings: { MAILER: async request => { messages.push(await request.json()); return Response.json({id:'local'}); } } })) : null;
   const db = mf ? await mf.getD1Database('ACCOUNT_DB') : new DatabaseSync(':memory:');
-  try { await db.exec(readFileSync(new URL('../worker/account-schema.sql', import.meta.url), 'utf8').replace(/^--.*$/gm, '').trim()); } catch (e) { if (mf) await mf.dispose(); throw e; }
+  try { for (const sql of schemaStatements(readFileSync(new URL('../worker/account-schema.sql', import.meta.url), 'utf8'))) await db.exec(sql); } catch (e) { if (mf) await mf.dispose(); throw e; }
   const env = { ACCOUNT_DB: db, AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters',
     MAILER: { async fetch(request) { messages.push(await request.json()); return Response.json({ id: 'local' }); } }, MAIL_FROM: 'test@shufa.test' };
   const nativeAuth = createAuth(env);
