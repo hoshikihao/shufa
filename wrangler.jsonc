@@ -1,4 +1,4 @@
-// 静态资源优先，只有 /api/* 进入只读诗库 Worker。
+// 静态资源优先；/api/* 处理只读诗库及账户私有同步。
 {
   "name": "hoshiki-shufa",
   "account_id": "902bcbafe4a47aed0f4c0b7f23eda4ad",
@@ -14,7 +14,13 @@
     "binding": "DB",
     "database_name": "shufa-corpus-b8594f81-v2",
     "database_id": "860ab9da-5409-484e-85d0-e621495793a1"
+  }, {
+    "binding": "ACCOUNT_DB",
+    "database_name": "shufa-accounts",
+    "database_id": "e5174809-7dd8-4447-a04b-37491f082123"
   }],
+  "r2_buckets": [{ "binding": "WORK_IMAGES", "bucket_name": "shufa-work-images" }],
+  "vars": { "AUTH_URL": "https://shufa.hoshikihao.com" },
   "routes": [{ "pattern": "shufa.hoshikihao.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true
