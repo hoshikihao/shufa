@@ -28,7 +28,7 @@ download.addEventListener('click',async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
     const key=JSON.stringify([snapshot.context?.userId,snapshot.signature]);
     if(saved!==key){
-      try{await saveWork({...snapshot.options,title:snapshot.options.title.trim()||'无题',kind:'writer',format:'png',blob},snapshot.context);saved=key;if(rendered===snapshot)status.textContent='已保存在「我的」';}
+      try{await saveWork({...snapshot.options,title:snapshot.options.title.trim(),kind:'writer',format:'png',blob},snapshot.context);saved=key;if(rendered===snapshot)status.textContent='已保存在「我的」';}
       catch{if(rendered===snapshot)status.textContent='图片已下载，但没能保存在「我的」，请保留下载文件并重试';}
     }
   }catch(error){status.textContent=error.message;}

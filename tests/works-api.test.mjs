@@ -24,6 +24,16 @@ async function setup() {
   return {...f,request,draft,save};
 }
 
+test('自写空标题往返云端后保持为空，与明确题为无题的作品区分',async()=>{
+  const f=await setup();try{
+    const draft=f.draft();draft.metadata={...draft.metadata,title:''};
+    await f.save(draft);
+    await f.save({...f.draft(),metadata:{...draft.metadata,title:'无题'}});
+    const page=await(await f.request('')).json();
+    assert.deepEqual(page.items.filter(w=>w.kind==='upsert').map(w=>w.metadata.title).sort(),['','无题']);
+  }finally{f.close();}
+});
+
 test('重复上传/丢失提交响应不重复计费，内容去重保留全部别名', async()=>{
   const f=await setup(); try {
     const {d,result}=await f.save(); await f.save(d); const other=await f.save();

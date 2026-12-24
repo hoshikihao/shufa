@@ -27,3 +27,11 @@ test('重试负载冻结正文、时间和图片资料，远端合并不改写�
  const op=makeCreateOperation(work,3,'import');work.time=99;work.title='远端题';
  assert.equal(op.createdAt,7);assert.equal(op.metadata.title,'原题');assert.equal(op.metadata.text,'原文');assert.equal(op.size,3);
 });
+
+test('空标题自写作品入队和跨设备合并后仍保留空标题',()=>{
+ const work={id:1,ownerId:'a',syncId:'blank-title',kind:'writer',title:'',text:'正文',fingerprint:'blank',time:7,blob:new Blob(['png'])};
+ const op=makeCreateOperation(work,0,'create');
+ assert.equal(op.metadata.title,'');
+ const [restored]=mergeChanges([],[],[{kind:'upsert',syncId:work.syncId,fingerprint:'blank',metadata:op.metadata,createdAt:7,revision:1}],'a');
+ assert.equal(restored.title,'');assert.equal(restored.text,'正文');
+});

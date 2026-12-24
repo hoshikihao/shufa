@@ -21,26 +21,37 @@ async function render() {
   }catch{summary.textContent='读不到本机作品，请检查浏览器存储权限';}
 }
 function card(work,current) {
-  const img=el('img',{alt:`小楷作品：${work.author}《${work.title}》`,loading:'lazy'}),view=el('a',{className:'sheet',target:'_blank',rel:'noopener',ariaLabel:`查看大图：${work.title}`},img);
+  const title=work.title||'无题';
+  const img=el('img',{alt:`小楷作品：${work.author}《${title}》`,loading:'lazy'}),view=el('a',{className:'sheet',target:'_blank',rel:'noopener',ariaLabel:`查看大图：${title}`},img);
   const download=el('a',{href:'#',textContent:'下载'}),remove=el('button',{type:'button',textContent:'删除'});
   const rewrite=work.kind==='writer'?'writer.html?work='+work.id:'create.html?id='+encodeURIComponent(work.poemId)+(work.selection?'&from='+work.selection.from+'&to='+work.selection.to:'')+'&edition='+work.edition+'&style='+work.style;
   const notice=el('p',{className:'meta',textContent:work.syncState==='pending'?'待同步':''});
-  const li=el('li',{},view,el('h2',{textContent:work.title}),el('p',{className:'meta',textContent:`${work.author||'自写'} · ${LABELS[work.edition]||''} · ${LABELS[work.style]||''}`}),el('p',{className:'meta',textContent:when(work.time)}),notice,el('div',{className:'ops'},download,el('a',{href:rewrite,textContent:'再写'}),remove));
+  const li=el('li',{},view,el('h2',{textContent:title}),el('p',{className:'meta',textContent:`${work.author||'自写'} · ${LABELS[work.edition]||''} · ${LABELS[work.style]||''}`}),el('p',{className:'meta',textContent:when(work.time)}),notice,el('div',{className:'ops'},download,el('a',{href:rewrite,textContent:'再写'}),remove));
   let loading=null,url=null;
   const load=()=>loading||=(async()=>{
     try{
       const blob=await ensureWorkImage(work);if(current!==epoch)return null;
       url=URL.createObjectURL(blob);urls.push(url);img.src=url;view.href=url;
-      download.href=url;download.download=`${work.title.replace(/[\\/:*?"<>|]/g,'')}_星树书房.png`;return url;
+      download.href=url;download.download=`${title.replace(/[\\/:*?"<>|]/g,'')}_星树书房.png`;return url;
     }catch(error){if(current===epoch)notice.textContent=error.message;loading=null;return null;}
   })();
   if(work.blob)load();else {
     const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();if(current===epoch)load();}});observer.observe(li);
   }
-  view.addEventListener('click',async event=>{if(!url){event.preventDefault();await load();}});
+  view.addEventListener('click',async event=>{
+    if(url)return;
+    event.preventDefault();
+    // 在用户点击时保留窗口，避免等待图片后被 Safari 当作弹窗拦截。
+    const popup=window.open('about:blank','_blank');
+    if(popup)popup.opener=null;
+    const loaded=await load();
+    if(!loaded){popup?.close();return;}
+    if(popup){if(!popup.closed)popup.location.replace(loaded);}
+    else window.location.assign(loaded);
+  });
   download.addEventListener('click',async event=>{if(!url){event.preventDefault();const loaded=await load();if(loaded)download.click();}});
   remove.addEventListener('click',async()=>{
-    if(!confirm(`删除《${work.title}》？${work.ownerId?'其他设备也会同步删除。':'删除后无法恢复。'}`))return;
+    if(!confirm(`删除《${title}》？${work.ownerId?'其他设备也会同步删除。':'删除后无法恢复。'}`))return;
     try{await deleteWork(work.id);}catch(error){notice.textContent=error.message;}
   });
   return li;

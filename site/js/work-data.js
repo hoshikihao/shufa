@@ -2,7 +2,7 @@
 export const IMAGE_LIMIT = 20 * 1024 * 1024;
 export const META_LIMIT = 128 * 1024;
 export function workMetadata(work) {
-  const metadata = { kind: work.kind || 'poem', title: String(work.title || '无题'), author: String(work.author || ''),
+  const metadata = { kind: work.kind || 'poem', title: String(work.title ?? '无题'), author: String(work.author || ''),
     edition: work.edition || 'trad', style: work.style || 'clean', format: 'png' };
   if (metadata.kind === 'writer') Object.assign(metadata, { text: String(work.text || ''), rows: Number(work.rows || 0), strip: !!work.strip });
   else Object.assign(metadata, { poemId: String(work.poemId || ''), selection: work.selection ? { from: Number(work.selection.from), to: Number(work.selection.to) } : null });
