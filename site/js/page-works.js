@@ -157,9 +157,13 @@ $('profile-form').onsubmit=async event=>{
   }catch(error){if(editing===user)$('profile-error').textContent=error.status?error.message:'保存失败，请检查网络后重试';}
   finally{$('save-profile').disabled=false;}
 };
+let accountReady=false;
 async function accountUI() {
+  // 首次会话确认前，本机的游客记录不能代表当前登录状态。
+  if(!accountReady)return;
   const state=await getWorkContext(),signed=!!state.userId&&state.status!=='locked';
   const user=signed&&getUser()?.id===state.userId?getUser():null;
+  $('account-loading').hidden=true;
   $('login-panel').hidden=signed;$('signed-account').hidden=!signed;
   if(!signed)updateAccountTitle();
   if(!signed||activeAccount!==state.userId){
@@ -199,5 +203,12 @@ $('account-logout').addEventListener('click',()=>signOut().then(()=>{accountUI()
 $('sync-now').addEventListener('click',()=>requestSync());
 window.addEventListener('workschange',render);window.addEventListener('accountchange',()=>{accountUI();render();});window.addEventListener('syncchange',accountUI);
 window.addEventListener('storageblocked',()=>summary.textContent='请关闭本站其他旧标签页，再重试读取作品');
-setMode(mode);render();startSync();accountUI();
+setMode(mode);render();startSync();
+// 复用 startSync 已发起的会话检查，不等待作品下载。
+refreshAccount().then(()=>{
+  accountReady=true;
+  return accountUI();
+}).catch(()=>{
+  $('account-loading').textContent='无法读取账户信息，请检查浏览器存储权限后刷新。';
+});
 authRequest('config').then(config=>{google=config.google;accountUI();}).catch(()=>{});

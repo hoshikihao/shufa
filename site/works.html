@@ -69,7 +69,8 @@ body:has(#signed-account[hidden]) { background: radial-gradient(ellipse at top r
 .account-panel .account-message:not(:empty) { margin-top: 12px; color: var(--accent); }
 .account-panel .privacy { text-align: center; margin-top: 16px; font-size: 13px; }
 .privacy a { color: var(--muted); text-underline-offset: 4px; }
-#signed-account { display: flex; align-items: center; gap: 22px; padding: 12px 0 36px; border-bottom: 1px solid var(--rule); }
+#account-loading { margin: 0; color: var(--muted); font-size: 14px; }
+#signed-account, #account-loading { display: flex; align-items: center; gap: 22px; min-height: 88px; padding: 12px 0 36px; border-bottom: 1px solid var(--rule); }
 .identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .identity h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: .08em; }
 .identity p, #settings p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
@@ -112,7 +113,7 @@ dialog a { text-underline-offset: 4px; }
   #auth-modes { gap: 0 14px; margin: 10px 0 16px; font-size: 15px; }
 }
 @media (max-width: 600px) {
-  #signed-account { gap: 14px; flex-wrap: wrap; padding: 0 0 22px; }
+  #signed-account, #account-loading { gap: 14px; flex-wrap: wrap; min-height: 122px; padding: 0 0 22px; }
   #signed-account .avatar { width: 64px; height: 64px; font-size: 28px; }
   .identity h1 { font-size: 22px; }
   .controls { width: 100%; }
@@ -144,6 +145,7 @@ dialog a { text-underline-offset: 4px; }
   </header>
 
   <main>
+    <p id="account-loading" role="status">正在读取账户信息……</p>
     <section id="signed-account" aria-label="个人资料" hidden>
       <div class="avatar" id="avatar" aria-hidden="true"></div>
       <div class="identity"><h1 id="display-name"></h1><p id="sync-status" role="status"></p></div>
@@ -152,7 +154,7 @@ dialog a { text-underline-offset: 4px; }
         <button id="open-settings" aria-label="账户设置" title="账户设置"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2h4.8l.6 2.7 1.8 1 2.6-.8 2.4 4.2-2 1.9v2l2 1.9-2.4 4.2-2.6-.8-1.8 1-.6 2.7H9.6L9 19.3l-1.8-1-2.6.8-2.4-4.2 2-1.9v-2l-2-1.9 2.4-4.2 2.6.8 1.8-1z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
       </div>
     </section>
-    <section id="login-panel" class="account-panel" aria-label="账户与同步">
+    <section id="login-panel" class="account-panel" aria-label="账户与同步" hidden>
       <figure class="account-art">
         <figcaption>吴冠中《荷花》 · 1990</figcaption>
       </figure>
@@ -182,7 +184,7 @@ dialog a { text-underline-offset: 4px; }
       <p id="summary" aria-live="polite">正在读取……</p>
       <a class="create" href="writer.html">＋ 创作</a>
     </div>
-    <p class="note" id="storage-note">未登录的作品只存在本机浏览器；喜欢的也请下载保存。</p>
+    <p class="note" id="storage-note" hidden>未登录的作品只存在本机浏览器；喜欢的也请下载保存。</p>
 
     <ul class="gallery" id="gallery"></ul>
 
