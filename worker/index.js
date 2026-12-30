@@ -142,7 +142,8 @@ export default {
     const url = new URL(request.url), path = url.pathname;
     if (path.startsWith('/api/auth/') || path === '/api/works' || path.startsWith('/api/works/')) {
       try {
-        const { createAuth, requireAccount, AccountError } = await import('./auth.js');
+        const { createAuth, requireAccount, AccountError, handleProfile } = await import('./auth.js');
+        if (path === '/api/auth/profile' || path.startsWith('/api/auth/avatar/')) return await handleProfile(request, env, ctx);
         if (path === '/api/auth/config') return Response.json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), enabled: !!(env.ACCOUNT_DB && env.AUTH_URL && env.AUTH_SECRET) }, { headers: { 'Cache-Control': 'no-store' } });
         if (path.startsWith('/api/auth/')) {
           const response = await createAuth(env, ctx).handler(request);

@@ -26,7 +26,9 @@ function card(work,current) {
   const download=el('a',{href:'#',textContent:'下载'}),remove=el('button',{type:'button',textContent:'删除'});
   const rewrite=work.kind==='writer'?'writer.html?work='+work.id:'create.html?id='+encodeURIComponent(work.poemId)+(work.selection?'&from='+work.selection.from+'&to='+work.selection.to:'')+'&edition='+work.edition+'&style='+work.style;
   const notice=el('p',{className:'meta',textContent:work.syncState==='pending'?'待同步':''});
-  const li=el('li',{},view,el('h2',{textContent:title}),el('p',{className:'meta',textContent:`${work.author||'自写'} · ${LABELS[work.edition]||''} · ${LABELS[work.style]||''}`}),el('p',{className:'meta',textContent:when(work.time)}),notice,el('div',{className:'ops'},download,el('a',{href:rewrite,textContent:'再写'}),remove));
+  const menu=el('details',{name:'work-actions'},el('summary',{ariaLabel:'作品操作：'+title}),
+    el('div',{className:'ops'},download,el('a',{href:rewrite,textContent:'再写'}),remove));
+  const li=el('li',{},view,el('h2',{textContent:title}),el('p',{className:'meta',textContent:`${work.author||'自写'} · ${LABELS[work.edition]||''} · ${LABELS[work.style]||''}`}),el('p',{className:'meta',textContent:when(work.time)}),notice,menu);
   let loading=null,url=null;
   const load=()=>loading||=(async()=>{
     try{
@@ -70,14 +72,111 @@ function setMode(next) {
   $('auth-submit').textContent={login:'登录',register:'注册并发送验证邮件',forgot:'发送重置邮件',reset:'设置新密码'}[mode];
   for(const button of document.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
 }
+document.addEventListener('click',event=>{
+  for(const menu of gallery.querySelectorAll('details[open]'))if(!menu.querySelector('summary').contains(event.target))menu.open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')for(const menu of gallery.querySelectorAll('details[open]'))menu.open=false;
+});
+$('open-settings').onclick=()=>$('settings').showModal();
+for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>button.closest('dialog').close();
+
+let activeAccount=null,editing=null,photo,bitmap,drag,x=0,y=0;
+const editor=$('editor'),crop=$('crop'),zoom=$('zoom'),nickname=$('nickname');
+function showAvatar(node,name,image) {
+  const initial=Array.from(name?.trim()||'书')[0];
+  if(!/^\/api\/auth\/avatar\/[a-f0-9-]{36}$/.test(image)){node.textContent=initial;return;}
+  if(node.firstElementChild?.getAttribute('src')===image)return;
+  const img=el('img',{alt:'',src:image});
+  img.onerror=()=>img.replaceWith(initial);
+  node.replaceChildren(img);
+}
+function preview() {
+  crop.hidden=zoom.hidden=!bitmap;
+  $('avatar-preview').hidden=!!bitmap;
+  showAvatar($('avatar-preview'),nickname.value,photo===null?null:editing?.image);
+  $('reset-photo').hidden=!bitmap&&(!editing?.image||photo===null);
+}
+function clearPhoto() {
+  bitmap?.close();bitmap=drag=null;zoom.value=1;x=y=0;$('photo').value='';
+}
+$('edit-profile').onclick=()=>{
+  editing=getUser();
+  if(!editing||editing.id!==activeAccount)return;
+  nickname.value=editing.name;photo=undefined;$('profile-error').textContent='';
+  preview();editor.showModal();
+};
+editor.onclose=()=>{clearPhoto();editing=null;nickname.value='';$('avatar-preview').replaceChildren();crop.width=320;};
+nickname.oninput=preview;
+$('choose-photo').onclick=()=>$('photo').click();
+$('reset-photo').onclick=()=>{clearPhoto();photo=null;preview();};
+function drawCrop() {
+  const ctx=crop.getContext('2d'),size=crop.width,scale=size/Math.min(bitmap.width,bitmap.height)*Number(zoom.value);
+  const w=bitmap.width*scale,h=bitmap.height*scale;
+  const clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
+  x=clamp(x,(w-size)/2);y=clamp(y,(h-size)/2);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);
+  ctx.drawImage(bitmap,(size-w)/2+x,(size-h)/2+y,w,h);
+}
+$('photo').onchange=async()=>{
+  const file=$('photo').files[0];if(!file)return;
+  $('profile-error').textContent='';
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10485760){
+    $('profile-error').textContent='请选择 10 MB 以内的 JPG、PNG 或 WebP 图片';return;
+  }
+  $('save-profile').disabled=true;
+  try{
+    const decoded=await createImageBitmap(file);
+    if(!editor.open||$('photo').files[0]!==file){decoded.close();return;}
+    clearPhoto();bitmap=decoded;drawCrop();preview();
+  }catch{$('profile-error').textContent='无法读取图片，请换一张试试';}
+  finally{$('save-profile').disabled=false;}
+};
+zoom.oninput=drawCrop;
+crop.onpointerdown=e=>{crop.setPointerCapture(e.pointerId);drag=e;};
+crop.onlostpointercapture=()=>drag=null;
+crop.onpointermove=e=>{
+  if(!drag||drag.pointerId!==e.pointerId)return;
+  const scale=crop.width/crop.clientWidth;
+  x+=(e.clientX-drag.clientX)*scale;y+=(e.clientY-drag.clientY)*scale;drag=e;drawCrop();
+};
+crop.onkeydown=e=>{
+  const delta={ArrowUp:[0,-5],ArrowDown:[0,5],ArrowLeft:[-5,0],ArrowRight:[5,0]}[e.key];
+  if(delta){e.preventDefault();x+=delta[0];y+=delta[1];drawCrop();}
+};
+$('profile-form').onsubmit=async event=>{
+  event.preventDefault();
+  const user=editing,name=nickname.value.trim();
+  if(!name){$('profile-error').textContent='请输入昵称';return;}
+  $('save-profile').disabled=true;
+  try{
+    const result=await authRequest('profile',{account:user.id,name,photo:bitmap?crop.toDataURL('image/jpeg',.86).split(',')[1]:photo});
+    if(editing!==user)return;
+    if(getUser()?.id===user.id)Object.assign(getUser(),result);
+    editor.close();await accountUI();
+  }catch(error){if(editing===user)$('profile-error').textContent=error.status?error.message:'保存失败，请检查网络后重试';}
+  finally{$('save-profile').disabled=false;}
+};
 async function accountUI() {
   const state=await getWorkContext(),signed=!!state.userId&&state.status!=='locked';
-  $('guest-account').hidden=signed;$('signed-account').hidden=!signed;
-  if(signed)$('account-title').textContent=getUser()?.id===state.userId?getUser().email:'我的账户';
-  else updateAccountTitle();
+  const user=signed&&getUser()?.id===state.userId?getUser():null;
+  $('login-panel').hidden=signed;$('signed-account').hidden=!signed;
+  if(!signed)updateAccountTitle();
+  if(!signed||activeAccount!==state.userId){
+    $('editor').close();$('settings').close();
+  }
+  activeAccount=signed?state.userId:null;
+  $('display-name').textContent=user?.name||'我的书房';
+  $('profile-email').textContent=user?.email||'联网后可查看';
+  $('edit-profile').disabled=!user||state.status!=='authenticated';
+  showAvatar($('avatar'),user?.name,user?.image);
   $('google-login').hidden=!google||mode==='reset';
-  $('sync-status').textContent=getSyncStatus()||(signed?'准备同步……':'未登录也能在本机保存；登录后自动合并已有作品。');
-  $('storage-note').textContent=signed?'作品先保存在本机，再同步到当前账户；退出后隐藏该账户作品。':'未登录的作品只存在本机浏览器；清除浏览数据会一并清除，喜欢的请下载保存。';
+  const status=getSyncStatus()||(signed?'准备同步……':'未登录也能在本机保存；登录后自动合并已有作品。');
+  $('sync-status').textContent=$('settings-sync').textContent=status;
+  $('sync-status').className=status==='已同步'?'ready':status.includes('同步中')||status.includes('……')?'':'warning';
+  $('guest-status').textContent=state.pendingLogout?status:'未登录也能在本机保存；登录后自动合并已有作品。';
+  $('storage-note').hidden=signed;
+  $('storage-note').textContent='未登录的作品只存在本机浏览器；清除浏览数据会一并清除，喜欢的请下载保存。';
 }
 for(const button of document.querySelectorAll('[data-mode]'))button.addEventListener('click',()=>setMode(button.dataset.mode));
 $('auth-form').addEventListener('submit',async event=>{

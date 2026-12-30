@@ -14,6 +14,11 @@
 - `tests/`：使用 Node.js 原生测试运行器验证导入、检索与接口
 - 临时脚本、截图放会话 scratchpad，不进仓库
 
+## Backlog
+- 每次开发会话开始时读取根目录 `TODO.md`，结束前核对并更新本次涉及的条目和更新日期。
+- 暂不开发的想法随时记入 Ideas，已确认要做的任务放入 Next，待观察的问题放入 Watch。
+- 任务完成后勾选并移至 Done，附验证结果或提交号；未完成的写明当前进展和下一步。
+
 ## Implementation
 - `site/` 只用 HTML、CSS、原生 JavaScript，不加前端依赖或构建步骤，不搬画布运行时
 - Worker 与导入工具仅使用固定版本 `opencc-js` 和服务端 `better-auth` 及必要锁定依赖；不增加 ORM、邮件 SDK 或前端依赖，使用现有 Wrangler 和 Node.js 24

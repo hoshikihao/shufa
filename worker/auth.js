@@ -36,3 +36,43 @@ export async function requireAccount(request, env, ctx) {
   if (!session?.user?.emailVerified) throw new AccountError('请先登录已验证的账户', 401);
   return { userId: session.user.id };
 }
+
+const avatarPath = '/api/auth/avatar/';
+const avatarPattern = /^\/api\/auth\/avatar\/[a-f0-9-]{36}$/;
+export async function handleProfile(request, env, ctx) {
+  const auth = createAuth(env, ctx);
+  const { user } = await auth.api.getSession({ headers: request.headers }) || {};
+  if (!user?.emailVerified) throw new AccountError('请重新登录', 401);
+  const path = new URL(request.url).pathname;
+  const key = image => 'avatars/' + user.id + '/' + image.slice(avatarPath.length);
+  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method === 'GET' && avatarPattern.test(path)) {
+    const file = path === user.image && await env.WORK_IMAGES.get(key(path));
+    if (!file) throw new AccountError('头像不存在', 404);
+    return new Response(file.body, { headers: { ...headers, 'Content-Type': 'image/jpeg' } });
+  }
+  if (path !== '/api/auth/profile' || request.method !== 'POST') throw new AccountError('请求方式不正确', 405);
+  if (request.headers.get('Origin') !== env.AUTH_URL) throw new AccountError('请求来源不正确', 403);
+  const size = Number(request.headers.get('Content-Length'));
+  if (!size || size > 200000) throw new AccountError('请重新选择头像', 413);
+  const { account, name, photo } = await request.json().catch(() => null) || {};
+  if (account !== user.id) throw new AccountError('账户已切换，请刷新后重试', 409);
+  if (typeof name !== 'string' || !name.trim() || name.length > 24 || /[\x00-\x1f]/.test(name)) throw new AccountError('请输入 1 至 24 个字符的昵称');
+  const body = { name: name.trim() };
+  if (photo === null) body.image = null;
+  else if (photo !== undefined) {
+    let bytes;
+    try { bytes = Uint8Array.from(atob(photo), c => c.charCodeAt(0)); } catch {}
+    if (!bytes || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw new AccountError('请使用有效的头像图片');
+    body.image = avatarPath + crypto.randomUUID();
+    await env.WORK_IMAGES.put(key(body.image), bytes);
+  }
+  try {
+    await auth.api.updateUser({ headers: request.headers, body });
+  } catch (error) {
+    if (body.image) await env.WORK_IMAGES.delete(key(body.image));
+    throw error;
+  }
+  if (photo !== undefined && avatarPattern.test(user.image)) ctx.waitUntil(env.WORK_IMAGES.delete(key(user.image)));
+  return Response.json({ name: body.name, image: photo === undefined ? user.image : body.image }, { headers });
+}

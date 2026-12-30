@@ -15,25 +15,32 @@
 <link rel="stylesheet" href="css/base.css">
 <style>
 main { position: relative; max-width: 1040px; margin: 0 auto; padding: 44px 0 88px; display: flex; flex-direction: column; gap: 32px; }
-.title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .title-row h2 { margin: 0; font-size: 23px; font-weight: 400; letter-spacing: .18em; }
-.title-row::after { content: ""; flex: 1; border-top: 1px solid var(--rule); align-self: center; }
+.create { margin-left: auto; text-decoration: none; }
 .title-row p { margin: 0; font-size: 14px; letter-spacing: .15em; color: var(--muted); }
 .note { margin: -16px 0 0; font-size: 13px; line-height: 1.9; letter-spacing: .12em; color: var(--muted); }
 
-.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 40px 32px; align-items: start; }
-.gallery li { display: flex; flex-direction: column; gap: 14px; }
+.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; align-items: start; }
+.gallery li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; min-width: 0; row-gap: 4px; }
+.gallery .sheet, .gallery p { grid-column: 1 / -1; }
 /* 作品整幅显示，签条和二维码不裁剪 */
-.gallery .sheet { display: block; padding: 10px; background: #f8f4ea; box-shadow: 0 14px 30px rgba(35,33,29,.10), 0 0 0 1px rgba(80,66,48,.12); }
+.gallery .sheet { display: block; padding: 10px; background: #f8f4ea; box-shadow: 0 4px 12px rgba(35,33,29,.055), 0 0 0 1px rgba(80,66,48,.12); }
 .gallery .sheet img { width: 100%; height: auto; display: block; }
-.gallery h2 { margin: 0 0 -8px; font-size: 18px; font-weight: 400; letter-spacing: .2em; }
-.gallery .meta + .meta { margin-top: -10px; }
-.gallery .meta { margin: 0; font-size: 13px; letter-spacing: .12em; color: var(--muted); }
-.gallery .ops { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.gallery .ops a, .gallery .ops button { background: none; border: none; padding: 12px 0; min-height: 44px; box-sizing: border-box; font-size: 14px; letter-spacing: .25em; text-decoration: none; color: var(--ink-soft); }
-.gallery .ops button:hover { color: var(--accent); }
+.gallery h2 { margin: 0; grid-area: 2 / 1; align-self: center; overflow-wrap: anywhere; font-size: 18px; font-weight: 400; letter-spacing: .2em; }
 
-body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55%), var(--paper); }
+.gallery .meta { margin: 0; font-size: 13px; letter-spacing: .12em; color: var(--muted); }
+
+.gallery .meta:empty { display: none; }
+.gallery details { position: relative; grid-area: 2 / 2; align-self: center; }
+
+.gallery summary { cursor: pointer; list-style: none; width: 44px; line-height: 44px; text-align: center; font-size: 18px; font-family: var(--serif); }
+.gallery summary::-webkit-details-marker { display: none; }
+.ops { display: grid; position: absolute; z-index: 2; bottom: 100%; right: 0; background: #fffcf5; box-shadow: 0 4px 24px #39291624; width: 110px; text-align: center; border-radius: 8px; }
+.gallery .ops a, .gallery .ops button { background: none; border: none; padding: 12px 0; min-height: 44px; box-sizing: border-box; font-size: 14px; letter-spacing: .25em; text-decoration: none; color: var(--ink-soft); }
+.gallery .ops button { color: var(--accent); }
+
+body:has(#signed-account[hidden]) { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55%), var(--paper); }
 .account-panel { display: grid; grid-template-columns: 48% 1fr; background: #fffcf5; box-shadow: 0 14px 40px #53351b12, 0 0 0 1px #63482920; }
 .account-art { margin: 0; position: relative; background: url("assets/lotus-wuguanzhong.jpg") center / cover; }
 .account-art figcaption { position: absolute; bottom: 20px; left: 20px; background: #fffcf5ed; padding: 6px 10px; font-size: 12px; letter-spacing: .12em; }
@@ -51,9 +58,9 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
 .account-panel label { display: grid; gap: 7px; font-size: 14px; letter-spacing: .12em; }
 .account-panel input { min-width: 0; width: 100%; box-sizing: border-box; color: var(--ink); font: inherit; font-size: 16px; background: white; border: 1px solid #cec6b6; border-radius: 3px; padding: 10px 12px; min-height: 46px; }
 .account-panel input:focus { outline: 2px solid #397063; outline-offset: 1px; }
-#auth-submit, #sync-now { background: var(--accent); color: white; padding: 12px 16px; letter-spacing: .16em; border-radius: 3px; }
+#auth-submit { background: var(--accent); color: white; padding: 12px 16px; letter-spacing: .16em; border-radius: 3px; }
 #auth-submit { width: 100%; margin-top: 6px; }
-#auth-submit:hover, #sync-now:hover { background: #8b291f; }
+#auth-submit:hover { background: #8b291f; }
 #google-login { margin-top: 12px; width: 100%; border: 1px solid var(--rule); border-radius: 3px; }
 .google-word { font-weight: 600; color: #4285f4; }
 .google-word span:nth-child(2), .google-word span:nth-child(6) { color: #ea4335; }
@@ -62,15 +69,42 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
 .account-panel .account-message:not(:empty) { margin-top: 12px; color: var(--accent); }
 .account-panel .privacy { text-align: center; margin-top: 16px; font-size: 13px; }
 .privacy a { color: var(--muted); text-underline-offset: 4px; }
-.account-panel:has(#guest-account[hidden]) { grid-template-columns: 24% 1fr; }
-#signed-account { margin-top: 16px; }
-#signed-account:not([hidden]) ~ .privacy { text-align: left; }
+#signed-account { display: flex; align-items: center; gap: 22px; padding: 12px 0 36px; border-bottom: 1px solid var(--rule); }
+.identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.identity h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: .08em; }
+.identity p, #settings p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+#sync-status.ready::before { content: "✓ "; color: #397063; }
+#sync-status.warning, #profile-error, #account-logout { color: var(--accent); }
+.avatar { display: grid; place-items: center; flex: none; width: 88px; height: 88px; border-radius: 50%; background: #a43a30; color: #fff9eb; font-size: 38px; box-shadow: inset 0 0 0 5px #a43a30, inset 0 0 0 6px #fff9ebaa; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.controls, .dialog-row { display: flex; align-items: center; gap: 12px; }
+.controls button, dialog button, .create { font: inherit; font-size: 15px; background: transparent; border: none; min-height: 44px; padding: 0 12px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+#edit-profile { border: 1px solid #857b695e; padding: 0 19px; }
+.controls button:hover, dialog button:hover { background: #74604310; }
+.create, #save-profile { color: white; background: var(--accent); padding: 0 20px; letter-spacing: .08em; }
+.create:hover, #save-profile:hover { background: #8b291f; }
+dialog { background: #fffcf5; color: var(--ink); width: min(420px, 92vw); padding: 28px; border: none; border-radius: 16px; box-sizing: border-box; max-height: 90dvh; }
+dialog::backdrop { background: #24201860; }
+dialog h2 { margin: 0; font-size: 21px; font-weight: 500; }
+.dialog-row { justify-content: space-between; }
+.dialog-row.end { justify-content: flex-end; margin-top: 22px; }
+dialog button:disabled { opacity: .5; }
+dialog a { text-underline-offset: 4px; }
+#settings section { border-bottom: 1px solid var(--rule); padding: 20px 0; overflow-wrap: anywhere; }
+#settings section button { color: var(--accent); flex: none; }
+#avatar-preview, #crop { margin: 20px auto 8px; }
+#crop { width: 160px; height: 160px; display: block; border-radius: 50%; touch-action: none; cursor: move; }
+#zoom { display: block; width: 60%; margin: auto; accent-color: var(--accent); }
+#profile-form .photo-actions { justify-content: center; margin-bottom: 18px; }
+#nickname { display: block; margin-top: 8px; padding: 12px; width: 100%; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
+#profile-error { font-size: 14px; }
 .gallery .sheet { min-height: 100px; }
+.gallery summary::before { content: ""; display: inline-block; width: 4px; height: 4px; background: currentColor; border-radius: 50%; box-shadow: -7px 0, 7px 0; vertical-align: middle; }
 .empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 0; border-top: 1px dashed var(--rule); }
 .empty p { margin: 0; font-size: 15px; letter-spacing: .08em; color: var(--muted); }
 @media (max-width: 760px) {
   main { padding-top: 28px; gap: 26px; }
-  .account-panel, .account-panel:has(#guest-account[hidden]) { grid-template-columns: 100%; }
+  .account-panel { grid-template-columns: 100%; }
   .account-art { height: clamp(104px, 31vw, 154px); background-position: center 40%; }
   .account-art figcaption { bottom: 8px; left: 10px; font-size: 10px; padding: 4px 6px; }
   .account-body { padding: 24px 5vw; }
@@ -78,11 +112,21 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
   #auth-modes { gap: 0 14px; margin: 10px 0 16px; font-size: 15px; }
 }
 @media (max-width: 600px) {
+  #signed-account { gap: 14px; flex-wrap: wrap; padding: 0 0 22px; }
+  #signed-account .avatar { width: 64px; height: 64px; font-size: 28px; }
+  .identity h1 { font-size: 22px; }
+  .controls { width: 100%; }
+  #edit-profile { flex: 1; }
+  #open-settings { border: 1px solid var(--rule); }
+  dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 18px 18px 0 0; padding: 20px 6vw calc(22px + env(safe-area-inset-bottom)); }
+  .title-row { gap: 8px; }
+  .title-row h2 { font-size: 19px; }
+  .create { padding: 0 12px; }
   .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; }
   .gallery .sheet { padding: 6px; }
   .gallery h2 { font-size: 16px; letter-spacing: .12em; }
   .gallery .meta { font-size: 12px; letter-spacing: .05em; }
-  .gallery .ops { gap: 0 16px; }
+
   .gallery .ops a, .gallery .ops button { letter-spacing: .15em; }
 }
 </style>
@@ -100,13 +144,21 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
   </header>
 
   <main>
-    <section class="account-panel" aria-label="账户与同步">
+    <section id="signed-account" aria-label="个人资料" hidden>
+      <div class="avatar" id="avatar" aria-hidden="true"></div>
+      <div class="identity"><h1 id="display-name"></h1><p id="sync-status" role="status"></p></div>
+      <div class="controls">
+        <button id="edit-profile">编辑资料</button>
+        <button id="open-settings" aria-label="账户设置" title="账户设置"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2h4.8l.6 2.7 1.8 1 2.6-.8 2.4 4.2-2 1.9v2l2 1.9-2.4 4.2-2.6-.8-1.8 1-.6 2.7H9.6L9 19.3l-1.8-1-2.6.8-2.4-4.2 2-1.9v-2l-2-1.9 2.4-4.2 2.6.8 1.8-1z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+      </div>
+    </section>
+    <section id="login-panel" class="account-panel" aria-label="账户与同步">
       <figure class="account-art">
         <figcaption>吴冠中《荷花》 · 1990</figcaption>
       </figure>
       <div class="account-body">
         <h1 id="account-title">登录书房</h1>
-        <p id="sync-status" role="status">未登录也能在本机保存作品；登录后自动合并并同步。</p>
+        <p id="guest-status" role="status">未登录也能在本机保存作品；登录后自动合并并同步。</p>
         <div id="guest-account">
           <div class="account-actions" id="auth-modes">
             <button type="button" data-mode="login" aria-pressed="true">邮箱登录</button>
@@ -121,9 +173,6 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
           </form>
           <button type="button" id="google-login" aria-label="使用 Google 登录" hidden>使用 <span class="google-word" aria-hidden="true"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span> 登录</button>
         </div>
-        <div id="signed-account" hidden>
-          <div class="account-actions"><button type="button" id="sync-now">立即同步</button><button type="button" id="account-logout">退出账户</button></div>
-        </div>
         <p class="account-message" id="account-message" role="status"></p>
         <p class="privacy"><a href="privacy.html">隐私与使用说明</a></p>
       </div>
@@ -131,6 +180,7 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
     <div class="title-row">
       <h2>我的作品</h2>
       <p id="summary" aria-live="polite">正在读取……</p>
+      <a class="create" href="writer.html">＋ 创作</a>
     </div>
     <p class="note" id="storage-note">未登录的作品只存在本机浏览器；喜欢的也请下载保存。</p>
 
@@ -141,6 +191,25 @@ body { background: radial-gradient(ellipse at top right, #e0e6db, transparent 55
       <a class="btn-line" href="poems.html">选一诗文</a>
     </div>
   </main>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-row"><h2 id="settings-title">账户设置</h2><button data-close aria-label="关闭">✕</button></div>
+    <section>登录邮箱<p id="profile-email"></p></section>
+    <section class="dialog-row"><div>作品同步<p id="settings-sync" role="status"></p></div><button id="sync-now">立即同步</button></section>
+    <div class="dialog-row"><a href="privacy.html">隐私与使用说明</a><button id="account-logout">退出账户</button></div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="profile-form">
+      <div class="dialog-row"><h2 id="editor-title">编辑资料</h2><button type="button" data-close aria-label="关闭">✕</button></div>
+      <div class="avatar" id="avatar-preview" aria-hidden="true"></div>
+      <canvas id="crop" width="320" height="320" tabindex="0" aria-label="拖动或使用方向键调整头像位置" hidden></canvas>
+      <input type="range" id="zoom" min="1" max="3" step=".01" value="1" aria-label="缩放头像" hidden>
+      <input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden>
+      <div class="dialog-row photo-actions"><button type="button" id="choose-photo">更换头像</button><button type="button" id="reset-photo">恢复默认</button></div>
+      <label>昵称<input id="nickname" autocomplete="nickname" required maxlength="24"></label>
+      <p role="alert" id="profile-error"></p>
+      <div class="dialog-row end"><button type="button" data-close>取消</button><button id="save-profile">保存修改</button></div>
+    </form>
+  </dialog>
 </div>
 <script type="module" src="js/page-works.js"></script>
 </body>

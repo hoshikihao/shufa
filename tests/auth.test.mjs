@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { schemaStatements } from './works-fixture.mjs';
+import worker from '../worker/index.js';
 import { createAuth, requireAccount } from '../worker/auth.js';
 
 // 若移除邮箱验证、一次性消费或会话撤销，这些真实认证请求必须失败。
@@ -12,7 +13,7 @@ const password = 'local-test-password-42';
 async function fixture(google = false) {
   const messages = [];
   const runtime = process.env.SHUFA_AUTH_BUNDLE ? await import(process.env.SHUFA_MINIFLARE_MODULE) : null;
-  const mf = runtime ? new runtime.Miniflare(runtime.convertV4MiniflareOptions({ modules: true, modulesRoot: new URL('.', 'file://' + process.env.SHUFA_AUTH_BUNDLE).pathname, scriptPath: process.env.SHUFA_AUTH_BUNDLE, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['ACCOUNT_DB'], bindings: { AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters', MAIL_FROM: 'test@shufa.test' }, serviceBindings: { MAILER: async request => { messages.push(await request.json()); return Response.json({id:'local'}); } } })) : null;
+  const mf = runtime ? new runtime.Miniflare(runtime.convertV4MiniflareOptions({ modules: true, modulesRoot: new URL('.', 'file://' + process.env.SHUFA_AUTH_BUNDLE).pathname, scriptPath: process.env.SHUFA_AUTH_BUNDLE, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['ACCOUNT_DB'], r2Buckets: ['WORK_IMAGES'], bindings: { AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters', MAIL_FROM: 'test@shufa.test' }, serviceBindings: { MAILER: async request => { messages.push(await request.json()); return Response.json({id:'local'}); } } })) : null;
   const db = mf ? await mf.getD1Database('ACCOUNT_DB') : new DatabaseSync(':memory:');
   try { for (const sql of schemaStatements(readFileSync(new URL('../worker/account-schema.sql', import.meta.url), 'utf8'))) await db.exec(sql); } catch (e) { if (mf) await mf.dispose(); throw e; }
   const env = { ...(google ? { GOOGLE_CLIENT_ID:'local-client', GOOGLE_CLIENT_SECRET:'local-secret' } : {}), ACCOUNT_DB: db, AUTH_URL: origin, AUTH_SECRET: 'test-only-secret-with-at-least-32-characters',
@@ -38,7 +39,19 @@ async function fixture(google = false) {
     const message = await mail('verify');
     return auth.handler(new Request(message.url));
   };
-  return { db, env, auth, call, signup, verify, mail, messages, close: () => mf ? mf.dispose() : db.close() };
+  const photos = new Map();
+  env.WORK_IMAGES = {
+    async put(key, body) { photos.set(key, { body }); },
+    async get(key) { return photos.get(key); },
+    async delete(key) { photos.delete(key); }
+  };
+  const profile = (cookie, body, image, source = origin) => {
+    const payload = JSON.stringify(body);
+    const headers = { Origin: source, Cookie: cookie, ...(body ? { 'Content-Length': String(Buffer.byteLength(payload)), 'Content-Type': 'application/json' } : {}) };
+    const req = new Request(origin + (image || '/api/auth/profile'), { method: body ? 'POST' : 'GET', headers, body: payload });
+    return mf ? auth.handler(req) : worker.fetch(req, env, { waitUntil() {} });
+  };
+  return { db, env, auth, call, signup, verify, mail, messages, profile, close: () => mf ? mf.dispose() : db.close() };
 }
 
 test('未验证邮箱不能登录或访问私有作品，验证后可取得会话', async () => {
@@ -119,4 +132,31 @@ test('本地 provider 边界验证：禁止同邮箱隐式关联，显式绑定�
   provider.getUserInfo=async()=>({user:{id:'unverified-google-id',name:'Unverified',email,emailVerified:false},data:{sub:'unverified-google-id'}});
   const rejected=await f.call('/sign-in/social',social);assert.notEqual(rejected.status,200);assert.equal(rejected.headers.get('set-cookie'),null);
  }finally{await f.close();}
+});
+
+test('个人资料按登录身份隔离，修改昵称保留头像，恢复默认后旧地址失效', async () => {
+  const f = await fixture();
+  try {
+    await f.signup(); await f.verify();
+    const login = await f.call('/sign-in/email', { email: 'reader@example.com', password });
+    const cookie = login.headers.get('set-cookie');
+    const account = (await login.json()).user.id;
+    const data = { account, name: '小楷' };
+    assert.equal((await f.profile(cookie, { ...data, account: 'other' })).status, 409);
+    assert.equal((await f.profile(cookie, data, null, 'https://other.test')).status, 403);
+    assert.equal((await f.profile(cookie, { ...data, name: ' ' })).status, 400);
+    assert.equal((await f.profile(cookie, { ...data, photo: 'AAAA' })).status, 400);
+    const jpeg = readFileSync(new URL('../site/assets/share-card.jpg', import.meta.url));
+    const saved = await f.profile(cookie, { ...data, photo: jpeg.toString('base64') });
+    assert.equal(saved.status, 200);
+    const { image } = await saved.json();
+    const avatar = await f.profile(cookie, undefined, image);
+    assert.deepEqual(Buffer.from(await avatar.arrayBuffer()), jpeg);
+    assert.equal((await f.profile('', undefined, image)).status, 401);
+    const renamed = await f.profile(cookie, { ...data, name: '山水' });
+    assert.equal((await renamed.json()).image, image);
+    assert.equal((await (await f.call('/get-session', undefined, cookie)).json()).user.name, '山水');
+    assert.equal((await f.profile(cookie, { ...data, photo: null })).status, 200);
+    assert.equal((await f.profile(cookie, undefined, image)).status, 404);
+  } finally { await f.close(); }
 });
