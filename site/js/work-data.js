@@ -6,9 +6,16 @@ export function workMetadata(work) {
     edition: work.edition || 'trad', style: work.style || 'clean', format: 'png' };
   if (metadata.kind === 'writer') Object.assign(metadata, { text: String(work.text || ''), rows: Number(work.rows || 0), strip: !!work.strip });
   else Object.assign(metadata, { poemId: String(work.poemId || ''), selection: work.selection ? { from: Number(work.selection.from), to: Number(work.selection.to) } : null });
+  // 素雅沿用旧快照，避免改变已有作品的指纹。
+  const decoration = decorationId(work.decoration);
+  if (decoration) metadata.decoration = decoration;
   return metadata;
 }
 export async function imageDigest(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('');
 }
 export const fingerprintWork = (metadata, imageHash) => imageDigest(new TextEncoder().encode(JSON.stringify([1, workMetadata(metadata), imageHash])));
+
+export const decorations = { '': '素雅', meander: '回纹', ruyi: '如意', ice: '冰裂',
+  plum: '疏梅', bamboo: '竹影', orchid: '兰韵', mountains: '远山' };
+export const decorationId = value => typeof value === 'string' && Object.hasOwn(decorations, value) ? value : '';

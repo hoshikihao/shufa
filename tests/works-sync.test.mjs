@@ -35,3 +35,25 @@ test('空标题自写作品入队和跨设备合并后仍保留空标题',()=>{
  const [restored]=mergeChanges([],[],[{kind:'upsert',syncId:work.syncId,fingerprint:'blank',metadata:op.metadata,createdAt:7,revision:1}],'a');
  assert.equal(restored.title,'');assert.equal(restored.text,'正文');
 });
+
+test('素雅与未知笺饰保持旧版选诗和自写指纹',async()=>{
+ const {fingerprintWork}=await import('../site/js/work-data.js');
+ for(const [work,hash] of [
+  [{poemId:'p'},'8669e14e9f88eb7e38d36e453bdc9a5093d55d40493e9db498fbb0e50adc8d37'],
+  [{kind:'writer',text:'正文'},'5449168720bc3f041085aa7515572568e388805027c4833e6bc972de0aa11666']
+ ]){
+  for(const decoration of [undefined,'','unknown','constructor'])assert.equal(await fingerprintWork({...work,decoration},'hash'),hash);
+  assert.notEqual(await fingerprintWork({...work,decoration:'plum'},'hash'),hash);
+ }
+});
+
+test('两种作品的笺饰随快照跨设备合并，保留纸样与再写参数',()=>{
+ for(const work of [{kind:'poem',poemId:'p',selection:{from:1,to:2}},{kind:'writer',text:'正文',rows:8,strip:true}]){
+  for(const decoration of ['meander','ruyi','ice','plum','bamboo','orchid','mountains']){
+   const options={...work,decoration,style:'zhalan'};
+   const op=makeCreateOperation(options,0,'create');
+   const [restored]=mergeChanges([],[],[{kind:'upsert',metadata:op.metadata}],'a');
+   for(const key of Object.keys(options))assert.deepEqual(restored[key],options[key]);
+  }
+ }
+});

@@ -56,3 +56,10 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 自写与选诗共用笺饰缩略图 */
+#decorations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#decorations label { display: grid; gap: 5px; padding: 4px 4px 6px; border: 1px solid var(--rule); text-align: center; font-size: 14px; letter-spacing: .15em; cursor: pointer; }
+#decorations canvas { display: block; width: 100%; height: auto; }
+#decorations label:has(:checked) { border-color: var(--accent); color: var(--accent); }
+#decorations label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }

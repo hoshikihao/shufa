@@ -1,7 +1,8 @@
 // 生成页：选繁简、纸样，在浏览器排成小楷作品，装成挂轴展示并可下载。
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoem, selectParagraphs } from './poems.js';
-import { loadFont, drawSheet, exportPng } from './calligraphy.js';
+import { decorationId } from './work-data.js';
+import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations } from './calligraphy.js';
 import { saveWork, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
@@ -10,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const btn = $('generate'), status = $('status'), blank = $('blank'), hint = $('hint'), blob = $('blob');
 const artwork = $('artwork'), artImg = $('artImg'), actions = $('actions'), download = $('download');
 const inkLayer = $('inkLayer');
+mountDecorations();
 const radios = document.querySelectorAll('input[type=radio]');
 btn.disabled = true;
 
@@ -17,7 +19,7 @@ btn.disabled = true;
 const MIN_WRITE_MS = 3000;
 const HINTS = { ready: '点生成，作品挂在这里', loading: '正在书写' };
 
-const ui = { stage: 'ready', edition: 'trad', style: 'clean', error: '', url: null, format: 'png' };
+const ui = { stage: 'ready', edition: 'trad', style: 'clean', decoration: '', error: '', url: null, format: 'png' };
 let poem = null;
 
 function show() {
@@ -60,13 +62,13 @@ async function generate() {
   try {
     const context = await contextPromise;
     const render = async () => {
-      await loadFont(ui.edition);
+      const [image] = await Promise.all([loadPainting(ui.decoration), loadFont(ui.edition)]);
       const suffix = ui.edition === 'trad' ? 'trad' : 'simp';
       const canvas = document.createElement('canvas');
       drawSheet(canvas, {
         title: poem[`t_${suffix}`], author: poem[`a_${suffix}`], text: poem[`c_${suffix}`],
-        edition: ui.edition, style: ui.style
-      });
+        edition: ui.edition, style: ui.style, decoration: ui.decoration
+      }, image);
       return { blob: await exportPng(canvas), width: canvas.width, height: canvas.height };
     };
     // allSettled 让加载失败也能平稳结束书写动画。
@@ -84,7 +86,7 @@ async function generate() {
     download.download = `${poem.t_simp.replace(/[\\/:*?"<>|]/g, '')}_星树书房.${ui.format}`;
     next = 'done';
     // 存进「我的」；存不下时提示先下载，不影响这次展示
-    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, format: ui.format, blob: res.blob, selection: poem.selection }, context)
+    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, decoration: ui.decoration, format: ui.format, blob: res.blob, selection: poem.selection }, context)
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
     ui.error = err.message || '本机排版失败，请重试';
@@ -303,6 +305,7 @@ const loop = (now) => { tick(now); requestAnimationFrame(loop); };
 const params = new URLSearchParams(location.search), id = params.get('id');
 if (['trad', 'simp'].includes(params.get('edition'))) ui.edition = params.get('edition');
 if (['clean', 'zhalan'].includes(params.get('style'))) ui.style = params.get('style');
+ui.decoration = decorationId(params.get('decoration'));
 startSync();
 loadPoem(id).then((loaded) => {
   poem = loaded;

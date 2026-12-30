@@ -1,19 +1,21 @@
 // 自写诗文在本机排版；下载时同时保存可再写的快照，登录后由共用模块同步。
-import { loadFont, drawSheet, exportPng } from './calligraphy.js';
+import { decorationId } from './work-data.js';
+import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations } from './calligraphy.js';
 import { saveWork, getWork, getWorkContext, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 const $=id=>document.getElementById(id),canvas=$('sheet'),status=$('status'),download=$('download'),retry=$('retry');
 const value=name=>document.querySelector(`input[name=${name}]:checked`).value;
+mountDecorations();
 let revision=0,rendered=null,saved=null,exporting=false,editorContext=null;
 async function draw() {
   const current=++revision,edition=value('edition');
-  const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style')};
+  const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style'),decoration:value('decoration')};
   const contextPromise=captureWorkContext();rendered=null;download.disabled=true;retry.hidden=true;
   status.textContent=`正在载入${edition==='trad'?'繁体':'简体'}字体，首次打开请稍候……`;
   try{
-    const [context]=await Promise.all([contextPromise,loadFont(edition)]);
+    const [context,image]=await Promise.all([contextPromise,loadPainting(options.decoration),loadFont(edition)]);
     if(current!==revision)return;
-    const {hasBody}=drawSheet(canvas,options);
+    const {hasBody}=drawSheet(canvas,options,image);
     editorContext=context;rendered={options,context,signature:JSON.stringify(options)};
     download.disabled=!hasBody||exporting;status.textContent=hasBody?'下载时会同时保存在「我的」':'写下正文后即可下载';
     canvas.setAttribute('aria-label',`自写诗文预览：${options.title||'无题'}`);
@@ -44,6 +46,7 @@ async function init(){
       editorContext=await getWorkContext();
       for(const key of ['text','title','author','rows'])$(key).value=work[key]||'';
       $('strip').checked=work.strip;
+      document.querySelector('input[name=decoration][value="' + decorationId(work.decoration) + '"]').checked=true;
       for(const key of ['edition','style'])for(const radio of document.querySelectorAll(`input[name=${key}]`))radio.checked=radio.value===work[key];
     }catch(error){status.textContent=error.message;return;}
   }
