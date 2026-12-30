@@ -56,8 +56,12 @@ function card(work,current) {
   });
   return li;
 }
+function updateAccountTitle() {
+  $('account-title').textContent={login:'登录书房',register:'注册账户',forgot:'找回密码',reset:'设置新密码'}[mode];
+}
 function setMode(next) {
   mode=next;const reset=mode==='reset',forgot=mode==='forgot';
+  updateAccountTitle();
   $('email-field').hidden=reset;$('account-email').required=!reset;
   $('password-field').hidden=forgot;$('account-password').required=!forgot;
   $('account-password').value='';$('account-password').minLength=mode==='register'||reset?12:1;
@@ -69,7 +73,8 @@ function setMode(next) {
 async function accountUI() {
   const state=await getWorkContext(),signed=!!state.userId&&state.status!=='locked';
   $('guest-account').hidden=signed;$('signed-account').hidden=!signed;
-  $('account-title').textContent=signed?(getUser()?.id===state.userId?getUser().email:'我的账户'):'账户';
+  if(signed)$('account-title').textContent=getUser()?.id===state.userId?getUser().email:'我的账户';
+  else updateAccountTitle();
   $('google-login').hidden=!google||mode==='reset';
   $('sync-status').textContent=getSyncStatus()||(signed?'准备同步……':'未登录也能在本机保存；登录后自动合并已有作品。');
   $('storage-note').textContent=signed?'作品先保存在本机，再同步到当前账户；退出后隐藏该账户作品。':'未登录的作品只存在本机浏览器；清除浏览数据会一并清除，喜欢的请下载保存。';

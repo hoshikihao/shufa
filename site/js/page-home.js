@@ -12,6 +12,18 @@ const scrollBtn = document.getElementById('scrollBtn');
 const capOpen = document.getElementById('capOpen');
 const capRolled = document.getElementById('capRolled');
 
+// 首页只读取会话，避免触发本机作品合并。
+window.addEventListener('pageshow', async () => {
+  const link = document.querySelector('.account-link');
+  link.textContent = '登录';
+  try {
+    const response = await fetch('/api/auth/get-session', { cache: 'no-store' });
+    if (response.ok && (await response.json())?.user?.emailVerified) link.textContent = '账户';
+  } catch {
+    // 离线时保留登录入口。
+  }
+});
+
 const water = new Water(document.getElementById('pondWater'));
 const pond = { shrimp: [], last: 0, time: 0, wasRolled: null, ptr: null, live: false };
 let rolled = false;

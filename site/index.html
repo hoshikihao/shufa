@@ -26,6 +26,11 @@
 .pond-layer.top { z-index: 4; }
 
 .hero { position: relative; min-height: 860px; box-sizing: border-box; padding: 0 6vw; }
+.site-nav .account-link { padding: 9px 12px 9px 16px; border: 1px solid currentColor; color: var(--accent); border-radius: 3px; }
+.site-nav .account-link:hover { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.site-header .site-nav { align-items: center; gap: min(6vw, 36px); }
+.home-footer { position: absolute; inset: auto 0 28px; justify-content: center; }
+.home-footer a:not(:hover) { color: var(--muted); }
 .backdrop { position: absolute; inset: 0; pointer-events: none; z-index: -2; }
 .bloom { position: absolute; }
 .bloom .ink-blob { animation: inkMorph 18s ease-in-out infinite alternate, inkDrift 28s ease-in-out infinite alternate; }
@@ -111,8 +116,7 @@
       <nav class="site-nav" aria-label="主导航">
         <a href="poems.html">诗文</a>
         <a href="works.html">我的</a>
-        <a href="privacy.html">隐私</a>
-        <a class="x" href="https://x.com/hoshikihao" target="_blank" rel="noopener" aria-label="星树浩的 X（@hoshikihao）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+        <a class="account-link" href="works.html#account-title">登录</a>
       </nav>
     </header>
 
@@ -165,6 +169,10 @@
       </figure>
     </div>
   </section>
+
+  <footer class="site-nav home-footer">
+    <a class="x" href="https://x.com/hoshikihao" target="_blank" rel="noopener" aria-label="星树浩的 X（@hoshikihao）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+  </footer>
 
   <canvas class="pond-layer" id="pondUnder" aria-hidden="true"></canvas>
   <canvas class="pond-layer" id="pondWater" aria-hidden="true"></canvas>
