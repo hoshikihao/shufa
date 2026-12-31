@@ -25,8 +25,6 @@ artwork.addEventListener('click', () => {
 viewer.addEventListener('click', () => viewer.close());
 viewer.addEventListener('close', () => preview.removeAttribute('src'));
 
-// 普通模式保留墨滴入水的书写过程；减少动态效果时不等待动画。
-const MIN_WRITE_MS = 3000;
 const HINTS = { ready: '点生成，作品挂在这里', loading: '正在书写' };
 
 const ui = { stage: 'ready', edition: 'trad', style: 'clean', decoration: '', error: '', url: null, format: 'png' };
@@ -68,37 +66,29 @@ async function generate() {
   // 窄屏上挂轴排在按钮下面，滚过去看书写
   const hang = document.querySelector('.result');
   if (hang.getBoundingClientRect().top > window.innerHeight * 0.6) hang.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  const delay = reducedMotion() ? 0 : MIN_WRITE_MS;
   let next = 'ready';
   try {
-    const context = await contextPromise;
-    const render = async () => {
-      const suffix = ui.edition === 'trad' ? 'trad' : 'simp';
-      const canvas = document.createElement('canvas');
-      const options = {
-        title: poem[`t_${suffix}`], author: poem[`a_${suffix}`], text: poem[`c_${suffix}`],
-        edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface
-      };
-      const [image] = await Promise.all([loadPainting(ui.decoration), loadFont(options)]);
-      drawSheet(canvas, options, image);
-      return { blob: await exportPng(canvas), width: canvas.width, height: canvas.height };
+    const options = {
+      title: poem[`t_${ui.edition}`], author: poem[`a_${ui.edition}`], text: poem[`c_${ui.edition}`],
+      edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface
     };
-    // allSettled 让加载失败也能平稳结束书写动画。
-    const [result] = await Promise.allSettled([render(), new Promise((ok) => setTimeout(ok, delay))]);
-    if (result.status === 'rejected') throw result.reason;
-    const res = result.value;
+    const [image] = await Promise.all([loadPainting(options.decoration), loadFont(options)]);
+    const canvas = document.createElement('canvas');
+    drawSheet(canvas, options, image);
+    const png = await exportPng(canvas);
     if (ui.url) URL.revokeObjectURL(ui.url);
-    ui.url = URL.createObjectURL(res.blob);
+    ui.url = URL.createObjectURL(png);
 
-    artImg.width = res.width;
-    artImg.height = res.height;
+    artImg.width = canvas.width;
+    artImg.height = canvas.height;
     artImg.src = ui.url;
     artImg.alt = `生成的小楷作品：${poem.a_simp}《${poem.t_simp}》`;
     download.href = ui.url;
     download.download = `${poem.t_simp.replace(/[\\/:*?"<>|]/g, '')}_星树书房.${ui.format}`;
     next = 'done';
     // 存进「我的」；存不下时提示先下载，不影响这次展示
-    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface, format: ui.format, blob: res.blob, selection: poem.selection }, context)
+    const work = { kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface, format: ui.format, blob: png, selection: poem.selection };
+    contextPromise.then(context => saveWork(work, context))
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
     ui.error = err.message || '本机排版失败，请重试';
@@ -131,10 +121,10 @@ function tick(now) {
   }
   const ctx = fitCanvas(inkLayer, W, H, dpr);
   pond.blank = false;
-  // 写完后约 1.6 秒内水波渐小、墨渐淡
+  // 成图后迅速淡出水墨，避免遮挡正文
   let fade = 1;
   if (pond.phase === 'settle') {
-    const k = Math.min(1, (t - pond.t0) / 1.6);
+    const k = Math.min(1, (t - pond.t0) / 0.15);
     fade = 1 - k * k * (3 - 2 * k);
     if (k >= 1) { pond.phase = 'idle'; fitCanvas(inkLayer, W, H, dpr); water.clear(); pond.blank = true; return; }
   }
