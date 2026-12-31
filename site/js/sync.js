@@ -32,7 +32,8 @@ async function synchronize() {
   controller=new AbortController();report('正在同步……');
   await pull(context);
   let blocked='';
-  for(const op of await readOutbox(context.userId)) {
+  const queue=await readOutbox(context.userId);
+  for(const op of queue) {
     await check(context);
     try {
       if(op.kind==='delete') {
@@ -51,7 +52,8 @@ async function synchronize() {
       throw error;
     }
   }
-  await pull(context);failures=0;
+  if(queue.length)await pull(context);
+  failures=0;
   const remaining=await readOutbox(context.userId);
   report(remaining.length ? `${remaining.length} 项待同步${blocked?'：'+blocked:''}` : '已同步');
 }
@@ -73,9 +75,13 @@ export function requestSync(reason='manual') {
 export function startSync() {
   if(started)return;started=true;
   window.addEventListener('online',()=>requestSync('online'));
-  window.addEventListener('pageshow',()=>requestSync('pageshow'));
+  window.addEventListener('pageshow',event=>{if(event.persisted)requestSync('pageshow');});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')requestSync('visible');});
-  window.addEventListener('accountchange',()=>{controller?.abort();requestSync('account');});
+  window.addEventListener('accountchange',event=>{
+    // 本页正在确认的会话已包含此次变化。跨页广播不携带来源，仍需重新检查。
+    if(running&&!controller&&event.detail==='refresh')return;
+    controller?.abort();requestSync('account');
+  });
   // 拉取与队列确认也会触发 workschange，不把它们当作新保存以免无限同步。
   window.addEventListener('worksaved',()=>requestSync('save'));
   requestSync('start');

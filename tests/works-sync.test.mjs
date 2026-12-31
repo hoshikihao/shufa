@@ -1,4 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
 const { mergeChanges, makeCreateOperation } = await import(process.env.SHUFA_SYNC_STATE_MODULE || '../site/js/sync-state.js');
 
 test('本机待删指纹覆盖拉取结果，旧别名不会重新出现',()=>{
@@ -56,6 +59,87 @@ test('两种作品的笺饰随快照跨设备合并，保留纸样与再写参�
    for(const key of Object.keys(options))assert.deepEqual(restored[key],options[key]);
   }
  }
+});
+
+// 运行实际调度逻辑，仅替换网络、账户、存储与定时器。
+function syncFixture(queue=[]) {
+ const source=readFileSync(new URL('../site/js/sync.js',import.meta.url),'utf8');
+ const window=new EventTarget(),requests=[],timers=new Map();
+ const account={userId:'a',generation:'1',status:'authenticated'};
+ const env={
+  window,document:new EventTarget(),Event,AbortController,AbortSignal,Blob,
+  setTimeout(fn,delay){timers.set(fn,delay);return fn;},clearTimeout(fn){timers.delete(fn);},
+  refreshAccount:async()=>account,getWorkContext:async()=>account,
+  getCursor:async()=>0,applySyncPage:async()=>true,
+  readOutbox:async()=>queue.slice(),finishOperation:async()=>queue.shift(),
+  getQueuedWork:async()=>({blob:new Blob(['png'])}),
+  fetch:async(url,{method})=>{
+   requests.push(method+' '+url);
+   return Response.json({items:[],hasMore:false,upload:true});
+  }
+ };
+ const sync=runInNewContext(source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+
+  '\n({startSync,requestSync,getSyncStatus})',env);
+ return {env,requests,timers,account,...sync};
+}
+
+test('空队列只拉取一次，上传或删除后仍拉取确认',async()=>{
+ const pull='GET /api/works?cursor=0';
+ for(const [queue,expected] of [
+  [[],[pull]],
+  [[{kind:'delete',syncId:'old'}],[pull,'DELETE /api/works/old',pull]],
+  [[{kind:'create',opId:'new'}],[pull,'POST /api/works/intents','PUT /api/works/uploads/new','POST /api/works/commits',pull]]
+ ]){
+  const f=syncFixture(queue);f.startSync();await f.requestSync();
+  assert.equal(f.getSyncStatus(),'已同步');assert.deepEqual(f.requests,expected);
+ }
+});
+
+test('本轮会话确认不追加同步，其他标签页切换、退出和并发保存仍追加',async()=>{
+ for(const [event,queued] of [
+  [new CustomEvent('accountchange',{detail:'refresh'}),false],
+  [new Event('accountchange'),true],
+  [new CustomEvent('accountchange'),true],
+  [new Event('worksaved'),true]
+ ]){
+  const f=syncFixture();
+  f.env.refreshAccount=async()=>{
+   await Promise.resolve();
+   f.env.window.dispatchEvent(event);
+   return f.account;
+  };
+  f.startSync();await f.requestSync();
+  assert.equal([...f.timers.values()].includes(0),queued);
+ }
+});
+
+test('拉取途中切换账户时中止在途请求，重新检查会话',async()=>{
+ const f=syncFixture();
+ let aborted=false;
+ f.env.fetch=async(url,{signal})=>{
+  f.env.window.dispatchEvent(new Event('accountchange'));
+  aborted=signal.aborted;signal.throwIfAborted();
+ };
+ f.startSync();await f.requestSync();
+ assert.ok(aborted);assert.ok([...f.timers.values()].includes(0));
+});
+
+test('空队列仍拉取到最后一页，首次 pageshow 不重复调度，缓存恢复重新同步',async()=>{
+ const f=syncFixture();
+ let cursor=0;
+ f.env.getCursor=async()=>cursor;
+ f.env.fetch=async url=>{
+  f.requests.push(url);
+  return Response.json({items:[],hasMore:cursor===0,nextCursor:cursor+1});
+ };
+ f.env.applySyncPage=async(user,generation,page)=>{cursor=page.nextCursor;return true;};
+ f.startSync();await f.requestSync();
+ f.env.window.dispatchEvent(new Event('pageshow'));
+ assert.equal(f.timers.size,1);
+ f.env.window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
+ assert.equal(f.timers.size,0);
+ await f.requestSync();
+ assert.deepEqual(f.requests,[0,1,2].map(n=>'/api/works?cursor='+n));
 });
 
 test('扩展字款随选诗、自写快照同步，默认与未知字款沿用旧指纹', async () => {
