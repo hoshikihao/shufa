@@ -21,7 +21,7 @@ viewer.addEventListener('close',()=>{preview.width=preview.height=0;});
 async function draw() {
   const current=++revision,edition=value('edition');
   const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style'),decoration:value('decoration'),typeface:value('typeface')};
-  showTypeface(options.typeface,edition);
+  showTypeface(options.typeface);
   const contextPromise=captureWorkContext();rendered=null;artwork.disabled=true;download.disabled=true;retry.hidden=true;
   status.textContent=`正在载入${edition==='trad'?'繁体':'简体'}字体，首次打开请稍候……`;
   try{

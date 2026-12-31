@@ -1,5 +1,5 @@
 import { needsKai, localGaps } from './kai-coverage.js';
-import { decorations, decorationId, typefaces, typefaceId, imageDigest } from './work-data.js';
+import { decorations, decorationId, typefaces, typefaceId } from './work-data.js';
 // 选诗与自写共用：本站字体、本机竖排、PNG 导出。
 const fonts = new Map();
 let fallback, localKai = false;
@@ -54,69 +54,30 @@ async function loadMissing({ edition, typeface, title = '', author = '', text = 
   await Promise.all([...pages].map(loadSlice));
 }
 
-const files = new Map();
 const fileName = (id, edition) => `LiuChunlin-${id || 'AI-XiaoKai'}-${edition === 'trad' ? 'Trad' : 'Simp'}-PersonalFree.ttf`;
 const family = (id, edition) => id ? `writer-${id}-${edition}` : `writer-${edition}`;
 
 export function mountTypefaces() {
   const panel = document.getElementById('typefaces');
-  const input = panel.querySelector('input[type=file]');
-  const note = panel.querySelector('[role=status]');
   for (const [id, name] of Object.entries(typefaces)) {
     const label = document.createElement('label'), radio = document.createElement('input');
     Object.assign(radio, { type: 'radio', name: 'typeface', className: 'sr', value: id, checked: !id });
     label.append(radio, name);
     panel.querySelector('div').append(label);
   }
-  input.addEventListener('input', () => {
-    for (const file of input.files) {
-      if (files.has(file.name)) {
-        fonts.get(file.name)?.then(font => document.fonts.delete(font), () => {});
-        fonts.delete(file.name);
-      }
-      files.set(file.name, file);
-    }
-  });
-  return (id, edition) => {
-    panel.querySelector('summary span').textContent = typefaces[id];
-    const name = fileName(id, edition);
-    if (id && !files.has(name)) {
-      panel.open = true;
-      note.textContent = '请选择 ' + name;
-      return false;
-    }
-    note.textContent = id ? '已选择 ' + name : '';
-    return true;
-  };
-}
-
-async function loadPrimary(id, edition) {
-  const name = fileName(id, edition);
-  let source = `url("fonts/${name}")`;
-  if (id) {
-    const file = files.get(name);
-    if (!file) throw new Error('请在「字款」中选择对应的本机字体文件');
-    source = await file.arrayBuffer();
-    // 原典精修与旧版同名，避免把本站 v5.0 当作新版。
-    if (id === 'AI-XiaoKai' && [
-      'ff93032f7598f901f7413034bd98b52a6d7737f42bab2a4c99c42b1462189918',
-      '6040fa433ea547a8eb473929adeb9974d9f294931594470834d7f09fdaf590f0'
-    ].includes(await imageDigest(source))) throw new Error('这是默认小楷，请选择原典精修版');
-  }
-  const font = await new FontFace(family(id, edition), source).load();
-  document.fonts.add(font);
-  return font;
+  const current = panel.querySelector('summary span');
+  return id => { current.textContent = typefaces[id]; };
 }
 
 function cachedPrimary(id, edition) {
-  const key = id ? fileName(id, edition) : edition;
+  const key = family(id, edition);
   if (!fonts.has(key)) {
-    const pending = loadPrimary(id, edition).catch(error => {
-      if (fonts.get(key) === pending) fonts.delete(key);
-      if (id && error.name === 'Error') throw error;
-      throw new Error(`${edition === 'trad' ? '繁体' : '简体'}字体载入失败，请重试`);
-    });
-    fonts.set(key, pending);
+    const path = (id ? 'fonts/extended/' : 'fonts/') + fileName(id, edition);
+    const face = new FontFace(key, `url("${path}")`);
+    fonts.set(key, face.load().then(font => document.fonts.add(font)).catch(() => {
+      fonts.delete(key);
+      throw new Error(`${typefaces[id]}（${edition === 'trad' ? '繁体' : '简体'}）载入失败，请重试`);
+    }));
   }
   return fonts.get(key);
 }

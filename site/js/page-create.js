@@ -43,9 +43,8 @@ function show() {
   hint.textContent = HINTS[stage] || '';
   // 减少动态效果时，书写中用墨晕代替水面动画
   blob.hidden = !(stage === 'loading' && reducedMotion());
-  const hasFont = showTypeface(ui.typeface, edition);
-  document.querySelector('#typefaces input[type=file]').disabled = stage === 'loading';
-  btn.disabled = !hasFont || stage === 'loading';
+  showTypeface(ui.typeface);
+  btn.disabled = stage === 'loading';
   for (const r of radios) r.disabled = stage === 'loading';
   btn.textContent = stage === 'loading' ? '书写中' : done ? '重写' : '生成';
   status.classList.toggle('warn', !!ui.error);
@@ -337,7 +336,6 @@ loadPoem(id).then((loaded) => {
     r.checked = r.value === ui[r.name];
     r.addEventListener('change', onPick);
   }
-  document.querySelector('#typefaces input[type=file]').addEventListener('input', () => { ui.error = ''; show(); });
   btn.addEventListener('click', generate);
   show();
   requestAnimationFrame(loop);

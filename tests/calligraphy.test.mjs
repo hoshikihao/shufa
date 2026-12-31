@@ -54,3 +54,28 @@ test('精修简体缺「脩」且无本机楷体时仅该字使用默认简体',
     assert.deepEqual(drawn, [['脩', typeface === 'AI-XiaoKai-Pen' ? primary : '82px writer-simp'], ['竹', primary]]);
   }
 });
+
+test('默认与九款内置字体按繁简独立加载，重复选择复用，同名文件分目录', async t => {
+  const { typefaces } = await import('../site/js/work-data.js');
+  const { loadFont } = await import('../site/js/calligraphy.js?embedded');
+  const requests = [];
+  globalThis.document = { fonts: new Set() };
+  globalThis.FontFace = class {
+    constructor(family, src) { this.family = family; this.src = src; }
+    async load() { requests.push(this.src); return this; }
+  };
+  t.after(() => { delete globalThis.document; delete globalThis.FontFace; });
+  for (const typeface of Object.keys(typefaces)) {
+    for (const edition of ['trad', 'simp']) {
+      const options = { typeface, edition, text: '明月' };
+      const before = requests.length;
+      await Promise.all([loadFont(options), loadFont(options)]);
+      const folder = typeface ? 'fonts/extended/' : 'fonts/';
+      const path = folder + 'LiuChunlin-' + (typeface || 'AI-XiaoKai') + '-' + (edition === 'trad' ? 'Trad' : 'Simp') + '-PersonalFree.ttf';
+      assert.deepEqual(requests.slice(before), ['url("' + path + '")']);
+      assert.equal(readFileSync(new URL('../site/' + path, import.meta.url)).readUInt32BE(), 0x10000);
+    }
+  }
+  assert.equal(new Set(requests).size, 20);
+  assert.equal(new Set([...document.fonts].map(font => font.family)).size, 20);
+});

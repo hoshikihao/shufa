@@ -78,6 +78,3 @@ html:has(#viewer[open]) { overflow: hidden; }
 #typefaces label { cursor: pointer; display: grid; place-items: center; min-height: 42px; border: 1px solid var(--rule); }
 #typefaces label:has(:checked) { color: var(--accent); border-color: currentColor; }
 #typefaces label:has(:focus-visible) { outline: 2px solid var(--ink); }
-#typefaces input[type=file] { width: 100%; font: inherit; }
-#typefaces p { margin: 10px 0; line-height: 1.7; font-size: 13px; overflow-wrap: anywhere; }
-#typefaces p:empty { display: none; }
