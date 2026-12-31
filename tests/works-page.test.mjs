@@ -65,3 +65,39 @@ test('浏览器禁止新窗口时在当前页显示加载完成的图片',async(
   const click=f.click();f.resolve(new Blob(['png']));await click.done;
   assert.deepEqual(f.navigations,['blob:https://shufa.test/image']);
 });
+
+function galleryFixture() {
+  const context={
+    epoch:0,urls:[],gallery:{replaceChildren(){},append(){}},empty:{hidden:true},summary:{},
+    activeAccount:'a',status:'正在同步……',failed:false,reads:0,
+    sessionCheckFailed:()=>context.failed,getSyncStatus:()=>context.status,
+    listWorks:async()=>{context.reads++;return [];},card:work=>work
+  };
+  const logic=source.slice(source.indexOf('let accountReady='),source.indexOf('function card('));
+  const actions=runInNewContext(logic+`
+    ({render,clearGallery,ready(){accountReady=true;},synced(){firstSync=false;if(localEmpty)showEmptyState();}})`,context);
+  return Object.assign(context,actions);
+}
+
+test('身份确认前不读作品，首次同步失败或会话不可用时不显示空书房',async()=>{
+  const f=galleryFixture();
+  await f.render();assert.equal(f.reads,0);
+  f.ready();await f.render();
+  assert.equal(f.summary.textContent,'正在同步作品……');assert.ok(f.empty.hidden);
+  f.status='同步失败';await f.render();
+  assert.match(f.summary.textContent,/未完成/);assert.ok(f.empty.hidden);
+  f.failed=true;await f.render();
+  assert.match(f.summary.textContent,/无法确认/);assert.ok(f.empty.hidden);
+  f.failed=false;f.synced();assert.equal(f.empty.hidden,false);
+});
+
+test('本机作品不等同步，切换账户后丢弃旧读取结果，游客可查看本机作品',async()=>{
+  const f=galleryFixture();f.ready();
+  f.listWorks=async()=>[{ownerId:'a'}];await f.render();
+  assert.equal(f.summary.textContent,'共 1 幅');
+  const pending=f.render();f.clearGallery('正在读取……');await pending;
+  assert.ok(f.gallery.hidden);assert.ok(f.empty.hidden);
+  f.activeAccount=null;await f.render();assert.ok(f.gallery.hidden);
+  f.listWorks=async()=>[{}];await f.render();assert.equal(f.gallery.hidden,false);
+  f.listWorks=async()=>[];await f.render();assert.equal(f.empty.hidden,false);
+});

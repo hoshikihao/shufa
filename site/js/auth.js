@@ -1,5 +1,6 @@
 import { getWorkContext, setWorkAccount, claimGuestWorks } from './works.js';
-let currentUser=null,refreshing=null;
+let currentUser=null,refreshing=null,sessionFailed=false;
+export const sessionCheckFailed=()=>sessionFailed;
 export const getUser=()=>currentUser;
 export const getAccount=getWorkContext;
 async function rawRequest(path,body) {
@@ -12,10 +13,10 @@ function sessionLock(action) {
   if(!navigator.locks)throw new Error('当前浏览器不支持账户会话协调，仍可在本机创作');
   return navigator.locks.request('shufa-account-session',action);
 }
-async function flushLogout(state) {
+async function flushLogout(state,source) {
   if(!state.pendingLogout)return state;
   await rawRequest('sign-out',{});
-  return await setWorkAccount(null,'guest',false,state.generation)||await getWorkContext();
+  return await setWorkAccount(null,'guest',false,state.generation,source)||await getWorkContext();
 }
 export const authRequest=(path,body)=>path==='config'?rawRequest(path,body):sessionLock(async()=>{
   const state=await getWorkContext();
@@ -27,22 +28,24 @@ export function refreshAccount() {
   refreshing=sessionLock(async()=>{
     let state=await getWorkContext();
     try{
-      state=await flushLogout(state);
+      state=await flushLogout(state,'refresh');
       const session=await rawRequest('get-session'),user=session?.user?.emailVerified?session.user:null;
+      sessionFailed=false;
       let next=state;
       if(user) {
-        if(state.userId!==user.id||state.status!=='authenticated')next=await setWorkAccount(user.id,'authenticated',false,state.generation);
+        if(state.userId!==user.id||state.status!=='authenticated')next=await setWorkAccount(user.id,'authenticated',false,state.generation,'refresh');
         else if((await getWorkContext()).generation!==state.generation)next=null;
         if(!next)return getWorkContext();
         currentUser=user;await claimGuestWorks(user.id);
-      }else if(state.userId||state.status!=='guest')next=await setWorkAccount(null,'guest',false,state.generation);
+      }else if(state.userId||state.status!=='guest')next=await setWorkAccount(null,'guest',false,state.generation,'refresh');
       if(!next)return getWorkContext();
       if(!user)currentUser=null;
       return next;
     }catch(error){
+      sessionFailed=true;
       const latest=await getWorkContext();if(latest.generation!==state.generation)return latest;
       if(state.userId&&!state.pendingLogout&&state.status!=='locked'&&(!error.status||error.status>=500)) {
-        if(state.status!=='offline')return await setWorkAccount(state.userId,'offline',false,state.generation)||await getWorkContext();
+        if(state.status!=='offline')return await setWorkAccount(state.userId,'offline',false,state.generation,'refresh')||await getWorkContext();
       }
       return latest;
     }

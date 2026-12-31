@@ -186,7 +186,7 @@ dialog a { text-underline-offset: 4px; }
     </div>
     <p class="note" id="storage-note" hidden>未登录的作品只存在本机浏览器；喜欢的也请下载保存。</p>
 
-    <ul class="gallery" id="gallery"></ul>
+    <ul class="gallery" id="gallery" hidden></ul>
 
     <div class="empty" id="empty" hidden>
       <p>还没有作品，写成的小楷会收在这里。</p>
@@ -198,6 +198,7 @@ dialog a { text-underline-offset: 4px; }
     <section>登录邮箱<p id="profile-email"></p></section>
     <section class="dialog-row"><div>作品同步<p id="settings-sync" role="status"></p></div><button id="sync-now">立即同步</button></section>
     <div class="dialog-row"><a href="privacy.html">隐私与使用说明</a><button id="account-logout">退出账户</button></div>
+    <p id="logout-message" role="status" hidden></p>
   </dialog>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="profile-form">

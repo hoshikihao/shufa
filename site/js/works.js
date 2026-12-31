@@ -4,8 +4,8 @@ import { mergeChanges, makeCreateOperation } from './sync-state.js';
 const DB = 'shufa';
 let opening = null;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('shufa-works') : null;
-const dispatch = type => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(type)); };
-export function notifyWorks(type = 'workschange') { dispatch(type); channel?.postMessage(type); }
+const dispatch = (type, detail) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(type, { detail })); };
+export function notifyWorks(type = 'workschange', source) { dispatch(type, source); channel?.postMessage(type); }
 if (channel) channel.onmessage = event => dispatch(event.data);
 const request = req => new Promise((ok, fail) => { req.onsuccess = () => ok(req.result); req.onerror = () => fail(req.error); });
 export function openDb() {
@@ -50,7 +50,7 @@ export const getWorkContext = () => transact('readonly', async s => {
 });
 // 存储故障或旧标签阻塞不能阻止排版下载；无法确定归属时只下载、不保存。
 export const captureWorkContext = () => Promise.race([getWorkContext().catch(()=>null),new Promise(ok=>setTimeout(()=>ok(null),500))]);
-export async function setWorkAccount(userId, status = userId ? 'authenticated' : 'guest', pendingLogout = false, expectedGeneration) {
+export async function setWorkAccount(userId, status = userId ? 'authenticated' : 'guest', pendingLogout = false, expectedGeneration, source) {
   const state = await transact('readwrite', async s => {
     const old = await stateIn(s);
     if(expectedGeneration!==undefined&&old.generation!==expectedGeneration)return null;
@@ -58,7 +58,7 @@ export async function setWorkAccount(userId, status = userId ? 'authenticated' :
     const next = { key: 'account', userId, status, generation, pendingLogout };
     await request(s.meta.put(next)); return next;
   });
-  if(state)notifyWorks('accountchange'); return state;
+  if(state)notifyWorks('accountchange',source); return state;
 }
 export const getCursor = ownerId => transact('readonly', async s => (await request(s.meta.get('cursor:' + ownerId)))?.value || 0);
 export const getWork = id => transact('readonly', async s => {

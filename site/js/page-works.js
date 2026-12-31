@@ -1,5 +1,5 @@
 import { listWorks, deleteWork, getWorkContext } from './works.js';
-import { authRequest, getUser, refreshAccount, signOut, socialLogin } from './auth.js';
+import { authRequest, sessionCheckFailed, getUser, refreshAccount, signOut, socialLogin } from './auth.js';
 import { startSync, requestSync, getSyncStatus, ensureWorkImage } from './sync.js';
 const $=id=>document.getElementById(id), gallery=$('gallery'),summary=$('summary'),empty=$('empty');
 const LABELS={trad:'繁体',simp:'简体',clean:'素笺',zhalan:'乌丝栏'};
@@ -11,14 +11,32 @@ if(resetToken) {mode='reset';history.replaceState(null,'',location.pathname);}
 const errors={account_not_linked:'此邮箱已使用其他方式注册，请使用原来的方式登录。',email_not_verified:'请先验证邮箱，再登录。'};
 if(params.get('error'))$('account-message').textContent=errors[params.get('error')]||'登录未完成，请重试。';
 
+let accountReady=false,accountRevision=0,firstSync=true,localEmpty=false;
+function clearGallery(message) {
+  ++epoch;localEmpty=false;
+  for(const url of urls)URL.revokeObjectURL(url);
+  urls=[];gallery.replaceChildren();gallery.hidden=empty.hidden=true;
+  summary.textContent=message;
+}
+function showEmptyState() {
+  const status=getSyncStatus();
+  let message='';
+  if(sessionCheckFailed())message='暂时无法确认账户，请联网后重试';
+  else if(activeAccount&&firstSync)message=!status||status==='正在同步……'?'正在同步作品……':'同步未完成，请稍后重试';
+  summary.textContent=message;empty.hidden=!!message;
+}
 async function render() {
+  if(!accountReady)return;
+  localEmpty=false;
   const current=++epoch;
   try {
     const works=await listWorks();if(current!==epoch)return;
-    for(const url of urls)URL.revokeObjectURL(url);urls=[];gallery.replaceChildren();
-    summary.textContent=works.length?`共 ${works.length} 幅`:'';gallery.hidden=!works.length;empty.hidden=!!works.length;
-    for(const work of works)gallery.append(card(work,current));
-  }catch{summary.textContent='读不到本机作品，请检查浏览器存储权限';}
+    if(works.some(work=>(work.ownerId||null)!==activeAccount))return;
+    clearGallery(works.length?`共 ${works.length} 幅`:'');
+    if(!works.length){localEmpty=true;showEmptyState();return;}
+    gallery.hidden=false;
+    for(const work of works)gallery.append(card(work,epoch));
+  }catch{if(current===epoch)clearGallery('读不到本机作品，请检查浏览器存储权限');}
 }
 function card(work,current) {
   const title=work.title||'无题';
@@ -86,10 +104,14 @@ const editor=$('editor'),crop=$('crop'),zoom=$('zoom'),nickname=$('nickname');
 function showAvatar(node,name,image) {
   const initial=Array.from(name?.trim()||'书')[0];
   if(!/^\/api\/auth\/avatar\/[a-f0-9-]{36}$/.test(image)){node.textContent=initial;return;}
-  if(node.firstElementChild?.getAttribute('src')===image)return;
-  const img=el('img',{alt:'',src:image});
-  img.onerror=()=>img.replaceWith(initial);
-  node.replaceChildren(img);
+  if(node.firstElementChild?.getAttribute('src')===image){
+    if(node.firstElementChild.hidden)node.firstChild.textContent=initial;
+    return;
+  }
+  const img=el('img',{alt:'',hidden:true});
+  img.onload=()=>{if(img.parentNode===node){img.hidden=false;node.replaceChildren(img);}};
+  img.onerror=()=>img.remove();
+  node.replaceChildren(initial,img);img.src=image;
 }
 function preview() {
   crop.hidden=zoom.hidden=!bitmap;
@@ -157,12 +179,15 @@ $('profile-form').onsubmit=async event=>{
   }catch(error){if(editing===user)$('profile-error').textContent=error.status?error.message:'保存失败，请检查网络后重试';}
   finally{$('save-profile').disabled=false;}
 };
-let accountReady=false;
 async function accountUI() {
-  // 首次会话确认前，本机的游客记录不能代表当前登录状态。
-  if(!accountReady)return;
+  const revision=++accountRevision;
   const state=await getWorkContext(),signed=!!state.userId&&state.status!=='locked';
+  if(revision!==accountRevision)return;
   const user=signed&&getUser()?.id===state.userId?getUser():null;
+  const ready=!signed||!!user;
+  if(!ready){
+    clearGallery(state.status==='offline'?'离线，联网确认账户后可查看作品':'暂时无法确认账户，请稍后重试');
+  }
   $('account-loading').hidden=true;
   $('login-panel').hidden=signed;$('signed-account').hidden=!signed;
   if(!signed)updateAccountTitle();
@@ -178,7 +203,11 @@ async function accountUI() {
   const status=getSyncStatus()||(signed?'准备同步……':'未登录也能在本机保存；登录后自动合并已有作品。');
   $('sync-status').textContent=$('settings-sync').textContent=status;
   $('sync-status').className=status==='已同步'?'ready':status.includes('同步中')||status.includes('……')?'':'warning';
-  $('guest-status').textContent=state.pendingLogout?status:'未登录也能在本机保存；登录后自动合并已有作品。';
+  $('guest-status').textContent=state.pendingLogout?'已退出本机，联网后完成退出':sessionCheckFailed()?'无法确认登录状态，请检查网络后重试。':'未登录也能在本机保存；登录后自动合并已有作品。';
+  const needsRender=ready&&!accountReady;
+  accountReady=ready;
+  if(needsRender)render();
+  else if(ready&&localEmpty)showEmptyState();
   $('storage-note').hidden=signed;
   $('storage-note').textContent='未登录的作品只存在本机浏览器；清除浏览数据会一并清除，喜欢的请下载保存。';
 }
@@ -187,7 +216,7 @@ $('auth-form').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('auth-submit');button.disabled=true;$('account-message').textContent='';
   const email=$('account-email').value.trim(),password=$('account-password').value;
   try{
-    if(mode==='login') {await authRequest('sign-in/email',{email,password});await refreshAccount();await requestSync('account');}
+    if(mode==='login') {await authRequest('sign-in/email',{email,password});await requestSync('account');}
     if(mode==='register') {await authRequest('sign-up/email',{name:'书友',email,password,callbackURL:location.origin+'/works.html'});$('account-message').textContent='请查收验证邮件，验证后用邮箱和密码登录。';$('resend-verification').hidden=false;}
     if(mode==='forgot') {await authRequest('request-password-reset',{email,redirectTo:location.origin+'/works.html'});$('account-message').textContent='如果邮箱已注册，会收到重置链接，请检查收件箱。';}
     if(mode==='reset') {await authRequest('reset-password',{token:resetToken,newPassword:password});setMode('login');$('account-message').textContent='密码已更新，请重新登录。';}
@@ -198,17 +227,59 @@ $('resend-verification').addEventListener('click',async()=>{
   if(!$('account-email').reportValidity())return;
   try{await authRequest('send-verification-email',{email:$('account-email').value.trim(),callbackURL:location.origin+'/works.html'});$('account-message').textContent='验证邮件已请求发送，请检查收件箱。';}catch(error){$('account-message').textContent=error.message;}
 });
-$('google-login').addEventListener('click',()=>socialLogin().catch(error=>$('account-message').textContent=error.message));
-$('account-logout').addEventListener('click',()=>signOut().then(()=>{accountUI();render();}));
-$('sync-now').addEventListener('click',()=>requestSync());
-window.addEventListener('workschange',render);window.addEventListener('accountchange',()=>{accountUI();render();});window.addEventListener('syncchange',accountUI);
-window.addEventListener('storageblocked',()=>summary.textContent='请关闭本站其他旧标签页，再重试读取作品');
-setMode(mode);render();startSync();
-// 复用 startSync 已发起的会话检查，不等待作品下载。
-refreshAccount().then(()=>{
-  accountReady=true;
-  return accountUI();
-}).catch(()=>{
-  $('account-loading').textContent='无法读取账户信息，请检查浏览器存储权限后刷新。';
+const googleButton=$('google-login'),logoutButton=$('account-logout');
+const googleLabel=Array.from(googleButton.childNodes);
+function resetGoogle() {
+  googleButton.disabled=false;
+  googleButton.replaceChildren(...googleLabel);
+  googleButton.setAttribute('aria-label','使用 Google 登录');
+}
+googleButton.addEventListener('click',async()=>{
+  googleButton.disabled=true;
+  googleButton.textContent='正在前往 Google……';
+  googleButton.setAttribute('aria-label',googleButton.textContent);
+  $('account-message').textContent='';
+  try{await socialLogin();}
+  catch(error){resetGoogle();$('account-message').textContent=error.status?error.message:'Google 登录未完成，请重试。';}
 });
-authRequest('config').then(config=>{google=config.google;accountUI();}).catch(()=>{});
+logoutButton.addEventListener('click',async()=>{
+  logoutButton.disabled=true;logoutButton.textContent='正在退出……';
+  $('logout-message').hidden=true;
+  try{await signOut();await accountUI();}
+  catch{
+    $('logout-message').textContent='退出失败，请重试。';
+    $('logout-message').hidden=false;
+  }finally{logoutButton.disabled=false;logoutButton.textContent='退出账户';}
+});
+$('sync-now').addEventListener('click',()=>requestSync());
+function resetAccount() {
+  ++accountRevision;accountReady=false;activeAccount=null;firstSync=true;
+  $('editor').close();$('settings').close();
+  $('logout-message').hidden=true;
+  $('signed-account').hidden=$('login-panel').hidden=$('storage-note').hidden=true;
+  $('account-loading').textContent=logoutButton.disabled?'正在退出……':'正在读取账户信息……';
+  $('account-loading').hidden=false;
+  clearGallery('正在读取……');
+}
+function accountError(){
+  resetAccount();
+  $('account-loading').textContent='无法读取账户信息，请检查浏览器存储权限后刷新。';
+  summary.textContent='无法读取本机作品';
+}
+window.addEventListener('workschange',render);
+window.addEventListener('accountchange',resetAccount);
+window.addEventListener('syncchange',()=>{
+  if(getSyncStatus()==='已同步')firstSync=false;
+  accountUI().catch(accountError);
+});
+window.addEventListener('storageblocked',()=>summary.textContent='请关闭本站其他旧标签页，再重试读取作品');
+window.addEventListener('pagehide',event=>{if(event.persisted)resetAccount();});
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){resetGoogle();refreshAccount().then(accountUI).catch(accountError);}
+});
+setMode(mode);startSync();
+// 首次同步在会话确认后发出 syncchange，期间不读取旧账户的作品。
+authRequest('config').then(config=>{
+  google=config.google;
+  $('google-login').hidden=!google||mode==='reset';
+}).catch(()=>{});
