@@ -27,9 +27,9 @@
 - 所有动效响应 `prefers-reduced-motion`
 - `site/404.html` 里的资源和链接写根路径（以 `/` 开头）
 - `site/` 的界面字体只用本站 `site/fonts/` 的思源宋体，不引用外部字体服务；字体样式表不阻塞渲染
-- 选诗生成与自写诗文共用 `site/js/calligraphy.js`，从 `site/fonts/` 按需载入刘春霖小楷繁简字体，在访问者浏览器排版并导出 PNG
+- 选诗生成与自写诗文共用 `site/js/calligraphy.js`，默认小楷从 `site/fonts/`、九款扩展字体从 `site/fonts/extended/` 按所选字款和繁简按需载入，在访问者浏览器排版并导出 PNG
 - 不部署或加载旧精选静态诗库；历史输入样本仅保留在测试夹具中
-- 字体文件、打包文件不进仓库；`site/fonts/` 下的思源宋体切片、刘春霖小楷 v5.0 两份 `PersonalFree.ttf` 和全字库正楷补字切片 `tw-kai-*.woff2` 除外
+- 字体文件、打包文件不进仓库；`site/fonts/` 下的思源宋体切片、刘春霖小楷 v5.0 两份 `PersonalFree.ttf`、`site/fonts/extended/` 下九款繁简共 18 份原版 `PersonalFree.ttf` 和全字库正楷补字切片 `tw-kai-*.woff2` 除外
 - 刘春霖小楷缺字时优先使用本机楷体粗体，再按需载入本站全字库正楷切片；在 `site/privacy.html` 保留补字字体来源和授权声明
 - 刘春霖小楷字体保留原文件名、内容和内嵌版权信息
 

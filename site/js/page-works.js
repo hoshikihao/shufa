@@ -42,7 +42,7 @@ function card(work,current) {
   const title=work.title||'无题';
   const img=el('img',{alt:`小楷作品：${work.author}《${title}》`,loading:'lazy'}),view=el('a',{className:'sheet',target:'_blank',rel:'noopener',ariaLabel:`查看大图：${title}`},img);
   const download=el('a',{href:'#',textContent:'下载'}),remove=el('button',{type:'button',textContent:'删除'});
-  const rewrite=work.kind==='writer'?'writer.html?work='+work.id:'create.html?id='+encodeURIComponent(work.poemId)+(work.selection?'&from='+work.selection.from+'&to='+work.selection.to:'')+'&edition='+work.edition+'&style='+work.style+(work.decoration?'&decoration='+encodeURIComponent(work.decoration):'');
+  const rewrite=work.kind==='writer'?'writer.html?work='+work.id:'create.html?id='+encodeURIComponent(work.poemId)+(work.selection?'&from='+work.selection.from+'&to='+work.selection.to:'')+'&edition='+work.edition+'&style='+work.style+(work.typeface?'&typeface='+encodeURIComponent(work.typeface):'')+(work.decoration?'&decoration='+encodeURIComponent(work.decoration):'');
   const notice=el('p',{className:'meta',textContent:work.syncState==='pending'?'待同步':''});
   const menu=el('details',{name:'work-actions'},el('summary',{ariaLabel:'作品操作：'+title}),
     el('div',{className:'ops'},download,el('a',{href:rewrite,textContent:'再写'}),remove));

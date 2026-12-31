@@ -1,5 +1,5 @@
 import { needsKai, localGaps } from './kai-coverage.js';
-import { decorations, decorationId } from './work-data.js';
+import { decorations, decorationId, typefaces, typefaceId } from './work-data.js';
 // 选诗与自写共用：本站字体、本机竖排、PNG 导出。
 const fonts = new Map();
 let fallback, localKai = false;
@@ -32,13 +32,21 @@ function loadSlice(page) {
   return slices.get(page);
 }
 
-async function loadMissing({ edition, title = '', author = '', text = '' }) {
+function missingGlyph(ch, edition, typeface) {
+  // 两款精修简体比默认字库少一个汉字。
+  return (ch === '脩' && edition === 'simp' && ['ChuBanJingXiu', 'SanTieJingXiu'].includes(typeface))
+    || needsKai(ch.codePointAt(0), edition);
+}
+
+async function loadMissing({ edition, typeface, title = '', author = '', text = '' }) {
   const missing = new Set();
   for (const ch of title + author + text) {
-    if (needsKai(ch.codePointAt(0), edition)) missing.add(ch);
+    if (missingGlyph(ch, edition, typeface)) missing.add(ch);
   }
   if (!missing.size) return;
   await loadFallback();
+  // 正楷切片只收录默认小楷缺少的字，「脩」可直接用默认简体补齐。
+  if (missing.delete('脩') && !localKai) await cachedPrimary('', edition);
   const pages = new Set();
   for (const ch of missing) {
     if (!localKai || localGaps.includes(ch)) pages.add((ch.codePointAt(0) >> 8).toString(16));
@@ -46,21 +54,36 @@ async function loadMissing({ edition, title = '', author = '', text = '' }) {
   await Promise.all([...pages].map(loadSlice));
 }
 
-export async function loadFont(options) {
-  const { edition } = options;
-  if (!fonts.has(edition)) {
-    const variant = edition === 'trad' ? 'Trad' : 'Simp';
-    const face = new FontFace(`writer-${edition}`, `url("fonts/LiuChunlin-AI-XiaoKai-${variant}-PersonalFree.ttf")`);
-    const pending = face.load().then((font) => {
-      document.fonts.add(font);
-      return font;
-    }).catch(() => {
-      fonts.delete(edition);
-      throw new Error(`${edition === 'trad' ? '繁体' : '简体'}字体载入失败，请重试`);
-    });
-    fonts.set(edition, pending);
+const fileName = (id, edition) => `LiuChunlin-${id || 'AI-XiaoKai'}-${edition === 'trad' ? 'Trad' : 'Simp'}-PersonalFree.ttf`;
+const family = (id, edition) => id ? `writer-${id}-${edition}` : `writer-${edition}`;
+
+export function mountTypefaces() {
+  const panel = document.getElementById('typefaces');
+  for (const [id, name] of Object.entries(typefaces)) {
+    const label = document.createElement('label'), radio = document.createElement('input');
+    Object.assign(radio, { type: 'radio', name: 'typeface', className: 'sr', value: id, checked: !id });
+    label.append(radio, name);
+    panel.querySelector('div').append(label);
   }
-  await Promise.all([fonts.get(edition), loadMissing(options)]);
+  const current = panel.querySelector('summary span');
+  return id => { current.textContent = typefaces[id]; };
+}
+
+function cachedPrimary(id, edition) {
+  const key = family(id, edition);
+  if (!fonts.has(key)) {
+    const path = (id ? 'fonts/extended/' : 'fonts/') + fileName(id, edition);
+    const face = new FontFace(key, `url("${path}")`);
+    fonts.set(key, face.load().then(font => document.fonts.add(font)).catch(() => {
+      fonts.delete(key);
+      throw new Error(`${typefaces[id]}（${edition === 'trad' ? '繁体' : '简体'}）载入失败，请重试`);
+    }));
+  }
+  return fonts.get(key);
+}
+
+export async function loadFont(options) {
+  await Promise.all([cachedPrimary(typefaceId(options.typeface), options.edition), loadMissing(options)]);
 }
 
 export function layoutText({ text = '', title = '', author = '', rows: requestedRows, strip = true }) {
@@ -112,15 +135,18 @@ export function drawSheet(canvas, options, image) {
     ctx.stroke();
   }
   ctx.fillStyle = '#1c1a17';
-  const primary = `82px "writer-${options.edition}"`;
+  const primary = `82px "${family(typefaceId(options.typeface), options.edition)}"`;
   ctx.font = primary;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   cols.forEach((chars, i) => chars.forEach((ch, j) => {
     if (!ch) return;
     // 浏览器自动回退会沿用主字体的基线，显式切换让补字在格内居中。
-    const missing = needsKai(ch.codePointAt(0), options.edition);
-    if (missing) ctx.font = localKai && !localGaps.includes(ch) ? '65px writer-kai' : '66px writer-tw';
+    const missing = missingGlyph(ch, options.edition, options.typeface);
+    if (missing) {
+      if (localKai && !localGaps.includes(ch)) ctx.font = '65px writer-kai';
+      else ctx.font = ch === '脩' ? '82px writer-simp' : '66px writer-tw';
+    }
     ctx.fillText(ch, width - margin - col * (i + 0.5), margin + row * (j + 0.5));
     if (missing) ctx.font = primary;
   }));

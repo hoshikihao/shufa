@@ -183,3 +183,16 @@ test('删除后从零拉取也不再返回已删正文，云端只保留摘要�
   assert.ok(!f.env.ACCOUNT_DB.db.prepare('SELECT metadata FROM sync_works').get().metadata.includes(d.metadata.text));
  }finally{f.close();}
 });
+
+test('同一 PNG 的不同字款分别保存，重复保存同款只保留一份', async () => {
+  const f = await setup();
+  try {
+    for (const typeface of ['', 'AI-XiaoKai-Antique', 'AI-XiaoKai-Antique']) {
+      const draft = f.draft();
+      draft.metadata = { ...draft.metadata, typeface };
+      await f.save(draft);
+    }
+    const page = await (await f.request('')).json();
+    assert.deepEqual(page.items.map(item => item.metadata.typeface || '').sort(), ['', 'AI-XiaoKai-Antique']);
+  } finally { f.close(); }
+});

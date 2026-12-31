@@ -9,6 +9,7 @@
 # 网站自写诗文使用的原版字体
 !site/fonts/LiuChunlin-AI-XiaoKai-Trad-PersonalFree.ttf
 !site/fonts/LiuChunlin-AI-XiaoKai-Simp-PersonalFree.ttf
+!site/fonts/extended/LiuChunlin-*-PersonalFree.ttf
 *.svg
 *.zip
 *.tar.gz
