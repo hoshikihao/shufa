@@ -15,6 +15,15 @@ mountDecorations();
 const radios = document.querySelectorAll('input[type=radio]');
 btn.disabled = true;
 
+const viewer = $('viewer'), preview = viewer.querySelector('img');
+artwork.addEventListener('click', () => {
+  preview.src = artImg.src;
+  preview.alt = artImg.alt;
+  viewer.showModal();
+});
+viewer.addEventListener('click', () => viewer.close());
+viewer.addEventListener('close', () => preview.removeAttribute('src'));
+
 // 普通模式保留墨滴入水的书写过程；减少动态效果时不等待动画。
 const MIN_WRITE_MS = 3000;
 const HINTS = { ready: '点生成，作品挂在这里', loading: '正在书写' };
