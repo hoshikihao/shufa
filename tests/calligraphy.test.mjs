@@ -43,3 +43,14 @@ for (const local of [true, false]) {
     assert.deepEqual(slices.map(f => f.src), local ? [] : ['url("fonts/tw-kai-5d.woff2")', 'url("fonts/tw-kai-4f.woff2")']);
   });
 }
+
+test('精修简体缺「脩」且无本机楷体时仅该字使用默认简体', async () => {
+  const { drawSheet } = await import('../site/js/calligraphy.js?jingxiu');
+  for (const typeface of ['ChuBanJingXiu', 'SanTieJingXiu', 'AI-XiaoKai-Pen']) {
+    const drawn = [];
+    const ctx = { save() {}, restore() {}, scale() {}, fillRect() {}, fillText(ch) { drawn.push([ch, this.font]); } };
+    drawSheet({ getContext: () => ctx }, { edition: 'simp', typeface, text: '脩竹' });
+    const primary = '82px "writer-' + typeface + '-simp"';
+    assert.deepEqual(drawn, [['脩', typeface === 'AI-XiaoKai-Pen' ? primary : '82px writer-simp'], ['竹', primary]]);
+  }
+});

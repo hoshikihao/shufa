@@ -1,8 +1,8 @@
 // 生成页：选繁简、纸样，在浏览器排成小楷作品，装成挂轴展示并可下载。
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoem, selectParagraphs } from './poems.js';
-import { decorationId } from './work-data.js';
-import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations } from './calligraphy.js';
+import { decorationId, typefaceId } from './work-data.js';
+import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations, mountTypefaces } from './calligraphy.js';
 import { saveWork, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
@@ -12,6 +12,7 @@ const btn = $('generate'), status = $('status'), blank = $('blank'), hint = $('h
 const artwork = $('artwork'), artImg = $('artImg'), actions = $('actions'), download = $('download');
 const inkLayer = $('inkLayer');
 mountDecorations();
+const showTypeface = mountTypefaces();
 const radios = document.querySelectorAll('input[type=radio]');
 btn.disabled = true;
 
@@ -42,7 +43,9 @@ function show() {
   hint.textContent = HINTS[stage] || '';
   // 减少动态效果时，书写中用墨晕代替水面动画
   blob.hidden = !(stage === 'loading' && reducedMotion());
-  btn.disabled = stage === 'loading';
+  const hasFont = showTypeface(ui.typeface, edition);
+  document.querySelector('#typefaces input[type=file]').disabled = stage === 'loading';
+  btn.disabled = !hasFont || stage === 'loading';
   for (const r of radios) r.disabled = stage === 'loading';
   btn.textContent = stage === 'loading' ? '书写中' : done ? '重写' : '生成';
   status.classList.toggle('warn', !!ui.error);
@@ -75,7 +78,7 @@ async function generate() {
       const canvas = document.createElement('canvas');
       const options = {
         title: poem[`t_${suffix}`], author: poem[`a_${suffix}`], text: poem[`c_${suffix}`],
-        edition: ui.edition, style: ui.style, decoration: ui.decoration
+        edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface
       };
       const [image] = await Promise.all([loadPainting(ui.decoration), loadFont(options)]);
       drawSheet(canvas, options, image);
@@ -96,7 +99,7 @@ async function generate() {
     download.download = `${poem.t_simp.replace(/[\\/:*?"<>|]/g, '')}_星树书房.${ui.format}`;
     next = 'done';
     // 存进「我的」；存不下时提示先下载，不影响这次展示
-    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, decoration: ui.decoration, format: ui.format, blob: res.blob, selection: poem.selection }, context)
+    saveWork({ kind: 'poem', poemId: poem.id, title: poem.t_simp, author: poem.a_simp, edition: ui.edition, style: ui.style, decoration: ui.decoration, typeface: ui.typeface, format: ui.format, blob: res.blob, selection: poem.selection }, context)
       .catch(() => { ui.error = '这幅没能存进「我的」，请先下载保存'; show(); });
   } catch (err) {
     ui.error = err.message || '本机排版失败，请重试';
@@ -315,6 +318,7 @@ const loop = (now) => { tick(now); requestAnimationFrame(loop); };
 const params = new URLSearchParams(location.search), id = params.get('id');
 if (['trad', 'simp'].includes(params.get('edition'))) ui.edition = params.get('edition');
 if (['clean', 'zhalan'].includes(params.get('style'))) ui.style = params.get('style');
+ui.typeface = typefaceId(params.get('typeface'));
 ui.decoration = decorationId(params.get('decoration'));
 startSync();
 loadPoem(id).then((loaded) => {
@@ -333,6 +337,7 @@ loadPoem(id).then((loaded) => {
     r.checked = r.value === ui[r.name];
     r.addEventListener('change', onPick);
   }
+  document.querySelector('#typefaces input[type=file]').addEventListener('input', () => { ui.error = ''; show(); });
   btn.addEventListener('click', generate);
   show();
   requestAnimationFrame(loop);

@@ -9,6 +9,8 @@ export function workMetadata(work) {
   // 素雅沿用旧快照，避免改变已有作品的指纹。
   const decoration = decorationId(work.decoration);
   if (decoration) metadata.decoration = decoration;
+  const typeface = typefaceId(work.typeface);
+  if (typeface) metadata.typeface = typeface;
   return metadata;
 }
 export async function imageDigest(bytes) {
@@ -19,3 +21,10 @@ export const fingerprintWork = (metadata, imageHash) => imageDigest(new TextEnco
 export const decorations = { '': '素雅', meander: '回纹', ruyi: '如意', ice: '冰裂',
   plum: '疏梅', bamboo: '竹影', orchid: '兰韵', mountains: '远山' };
 export const decorationId = value => typeof value === 'string' && Object.hasOwn(decorations, value) ? value : '';
+
+export const typefaces = {
+  '': '默认小楷', 'AI-XiaoKai': '原典精修', 'AI-XiaoKai-Standard': '标准小楷',
+  'AI-XiaoKai-Light': '淡墨小楷', 'AI-XiaoKai-Bold': '浓墨高清', 'AI-XiaoKai-Antique': '古朴小楷',
+  'AI-XiaoKai-Pen': '圣教序硬笔', ChuBanJingXiu: '初版精修', SanTieJingXiu: '三帖精修', ZhuangYuanZhengKai: '状元正楷'
+};
+export const typefaceId = value => typeof value === 'string' && Object.hasOwn(typefaces, value) ? value : '';

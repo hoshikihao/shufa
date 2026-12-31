@@ -59,6 +59,13 @@ figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
           <label><input type="radio" name="edition" value="simp"> 简体</label>
         </div>
         <p class="note">请选择与正文繁简对应的字库。</p>
+        <details id="typefaces">
+          <summary>字款 · <span></span></summary>
+          <div></div>
+          <p>扩展字款请从<a href="https://dvbs2000.github.io/liuchunlin-shufa/" target="_blank" rel="noreferrer">作者官网</a>取得。可多选原版 TTF，仅本页使用，不上传。</p>
+          <input type="file" accept=".ttf" multiple aria-label="选择本机字体文件">
+          <p role="status"></p>
+        </details>
       </fieldset>
       <fieldset>
         <legend>纸样</legend>

@@ -57,3 +57,21 @@ test('两种作品的笺饰随快照跨设备合并，保留纸样与再写参�
   }
  }
 });
+
+test('扩展字款随选诗、自写快照同步，默认与未知字款沿用旧指纹', async () => {
+  const { fingerprintWork, typefaces } = await import('../site/js/work-data.js');
+  for (const work of [{ kind: 'poem', poemId: 'p' }, { kind: 'writer', text: '正文' }]) {
+    const original = await fingerprintWork(work, 'hash');
+    for (const typeface of ['', 'unknown', 'constructor']) {
+      assert.equal(await fingerprintWork({ ...work, typeface }, 'hash'), original);
+    }
+    const fingerprints = new Set([original]);
+    for (const typeface of Object.keys(typefaces).filter(Boolean)) {
+      const { metadata } = makeCreateOperation({ ...work, typeface }, 0, 'create');
+      const [restored] = mergeChanges([], [], [{ kind: 'upsert', metadata }], 'a');
+      assert.equal(restored.typeface, typeface);
+      fingerprints.add(await fingerprintWork(restored, 'hash'));
+    }
+    assert.equal(fingerprints.size, 10);
+  }
+});

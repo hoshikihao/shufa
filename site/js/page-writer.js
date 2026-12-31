@@ -1,11 +1,12 @@
 // 自写诗文在本机排版；下载时同时保存可再写的快照，登录后由共用模块同步。
-import { decorationId } from './work-data.js';
-import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations } from './calligraphy.js';
+import { decorationId, typefaceId } from './work-data.js';
+import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations, mountTypefaces } from './calligraphy.js';
 import { saveWork, getWork, getWorkContext, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 const $=id=>document.getElementById(id),canvas=$('sheet'),status=$('status'),download=$('download'),retry=$('retry');
 const value=name=>document.querySelector(`input[name=${name}]:checked`).value;
 mountDecorations();
+const showTypeface = mountTypefaces();
 let revision=0,rendered=null,saved=null,exporting=false,editorContext=null;
 const artwork=$('artwork'),viewer=$('viewer'),preview=viewer.querySelector('canvas');
 artwork.addEventListener('click',()=>{
@@ -19,18 +20,19 @@ viewer.addEventListener('close',()=>{preview.width=preview.height=0;});
 
 async function draw() {
   const current=++revision,edition=value('edition');
-  const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style'),decoration:value('decoration')};
+  const options={text:$('text').value,title:$('title').value,author:$('author').value,rows:$('rows').value,strip:$('strip').checked,edition,style:value('style'),decoration:value('decoration'),typeface:value('typeface')};
+  showTypeface(options.typeface,edition);
   const contextPromise=captureWorkContext();rendered=null;artwork.disabled=true;download.disabled=true;retry.hidden=true;
   status.textContent=`正在载入${edition==='trad'?'繁体':'简体'}字体，首次打开请稍候……`;
   try{
     const [context,image]=await Promise.all([contextPromise,loadPainting(options.decoration),loadFont(options)]);
     if(current!==revision)return;
     const {hasBody}=drawSheet(canvas,options,image);
-    editorContext=context;rendered={options,context,signature:JSON.stringify(options)};
+    artwork.hidden=false;editorContext=context;rendered={options,context,signature:JSON.stringify(options)};
     artwork.disabled=!hasBody;
     download.disabled=!hasBody||exporting;status.textContent=hasBody?'下载时会同时保存在「我的」':'写下正文后即可下载';
     canvas.setAttribute('aria-label',`自写诗文预览：${options.title||'无题'}`);
-  }catch(error){if(current===revision){status.textContent=error.message;retry.hidden=false;}}
+  }catch(error){if(current===revision){artwork.hidden=true;status.textContent=error.message;retry.hidden=false;}}
 }
 download.addEventListener('click',async()=>{
   if(download.disabled||!rendered||exporting)return;
@@ -57,6 +59,7 @@ async function init(){
       editorContext=await getWorkContext();
       for(const key of ['text','title','author','rows'])$(key).value=work[key]||'';
       $('strip').checked=work.strip;
+      document.querySelector('input[name=typeface][value="' + typefaceId(work.typeface) + '"]').checked=true;
       document.querySelector('input[name=decoration][value="' + decorationId(work.decoration) + '"]').checked=true;
       for(const key of ['edition','style'])for(const radio of document.querySelectorAll(`input[name=${key}]`))radio.checked=radio.value===work[key];
     }catch(error){status.textContent=error.message;return;}
