@@ -52,11 +52,6 @@ legend { padding: 0; margin-bottom: 14px; font-size: 14px; letter-spacing: .3em;
 /* 待书写纸心保持挂轴比例，成品按实际排版尺寸完整显示。 */
 .artwork { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; animation: inkSettle 1.8s ease-out both; }
 .artwork img { height: auto; }
-html:has(#viewer[open]) { overflow: hidden; }
-#viewer { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; background: #1c1a17; }
-#viewer::backdrop { background: #1c1a17; }
-#viewer button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-out; }
-#viewer img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .blank { position: relative; width: 100%; aspect-ratio: 1516 / 1764; background: #f6f1e4; box-shadow: inset 0 0 0 12px #f6f1e4, inset 0 0 0 13px rgba(80,66,48,.18), 0 0 0 1px rgba(80,66,48,.22); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .blank.ruled { background: repeating-linear-gradient(to left, #f6f1e4 0 calc(10% - 1px), rgba(60,42,30,.45) calc(10% - 1px) 10%), #f6f1e4; box-shadow: inset 0 0 0 12px #f6f1e4, inset 0 0 0 13px rgba(60,42,30,.45), 0 0 0 1px rgba(80,66,48,.22); }
 .blank .blob { position: absolute; width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgba(35,33,29,.38), rgba(35,33,29,.12) 60%, rgba(35,33,29,0)); filter: blur(14px); animation: inkPulse 2.4s ease-in-out infinite, inkMorph 6s ease-in-out infinite alternate; }

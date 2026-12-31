@@ -63,3 +63,10 @@ button:disabled { cursor: not-allowed; }
 #decorations canvas { display: block; width: 100%; height: auto; }
 #decorations label:has(:checked) { border-color: var(--accent); color: var(--accent); }
 #decorations label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 选诗和自写的全屏字帖 */
+html:has(#viewer[open]) { overflow: hidden; }
+#viewer { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; background: #1c1a17; }
+#viewer::backdrop { background: #1c1a17; }
+#viewer button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-out; }
+#viewer img, #viewer canvas { display: block; width: 100%; height: 100%; object-fit: contain; }

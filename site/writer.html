@@ -28,6 +28,8 @@ legend { margin-bottom: 12px; padding: 0; font-size: 14px; letter-spacing: .2em;
 #retry { border: none; border-bottom: 1px solid var(--ink); min-height: 44px; padding: 8px 0; font-size: 14px; }
 #status { margin: 0; min-height: 1.8em; font-size: 13px; line-height: 1.8; letter-spacing: .1em; color: var(--accent); }
 .preview { flex: 1 1 440px; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#artwork { border: 0; padding: 0; background: none; max-width: 100%; cursor: zoom-in; }
+#artwork:disabled { cursor: default; }
 #sheet { display: block; max-width: 100%; max-height: 78vh; width: auto; height: auto; box-shadow: 0 18px 40px rgba(35,33,29,.12), 0 0 0 1px rgba(80,66,48,.18); }
 figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
 @media (min-width: 1000px) { .preview { position: sticky; top: 24px; } }
@@ -79,11 +81,17 @@ figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
       <p id="status" role="status" aria-live="polite"></p>
     </section>
     <figure class="preview">
-      <canvas id="sheet" width="800" height="1000" role="img" aria-label="自写诗文预览"></canvas>
+      <button type="button" id="artwork" aria-haspopup="dialog" title="全屏查看字帖" disabled>
+        <canvas id="sheet" width="800" height="1000" role="img" aria-label="自写诗文预览"></canvas>
+        <span class="sr">全屏查看</span>
+      </button>
       <figcaption>从右往左，自上而下</figcaption>
     </figure>
   </main>
 </div>
+<dialog id="viewer" aria-label="全屏查看字帖">
+  <button type="button" aria-label="退出全屏预览" autofocus><canvas></canvas></button>
+</dialog>
 <script type="module" src="js/page-writer.js"></script>
 </body>
 </html>
