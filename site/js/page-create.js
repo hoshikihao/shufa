@@ -62,13 +62,14 @@ async function generate() {
   try {
     const context = await contextPromise;
     const render = async () => {
-      const [image] = await Promise.all([loadPainting(ui.decoration), loadFont(ui.edition)]);
       const suffix = ui.edition === 'trad' ? 'trad' : 'simp';
       const canvas = document.createElement('canvas');
-      drawSheet(canvas, {
+      const options = {
         title: poem[`t_${suffix}`], author: poem[`a_${suffix}`], text: poem[`c_${suffix}`],
         edition: ui.edition, style: ui.style, decoration: ui.decoration
-      }, image);
+      };
+      const [image] = await Promise.all([loadPainting(ui.decoration), loadFont(options)]);
+      drawSheet(canvas, options, image);
       return { blob: await exportPng(canvas), width: canvas.width, height: canvas.height };
     };
     // allSettled 让加载失败也能平稳结束书写动画。

@@ -1,8 +1,53 @@
+import { needsKai, localGaps } from './kai-coverage.js';
 import { decorations, decorationId } from './work-data.js';
 // 选诗与自写共用：本站字体、本机竖排、PNG 导出。
 const fonts = new Map();
+let fallback, localKai = false;
+const slices = new Map();
 
-export function loadFont(edition) {
+function loadFallback() {
+  // 样张中主字 82px、补字 65px。只调用设备已有的楷体粗体。
+  if (!fallback) {
+    const face = new FontFace('writer-kai', 'local("STKaitiTC-Bold"), local("Kaiti TC Bold")');
+    fallback = face.load().then(font => {
+      document.fonts.add(font);
+      localKai = true;
+    }).catch(() => {
+      // 设备没有这款字体，或浏览器限制访问本机字体时，改用本站正楷切片。
+    });
+  }
+  return fallback;
+}
+
+function loadSlice(page) {
+  if (!slices.has(page)) {
+    const face = new FontFace('writer-tw', `url("fonts/tw-kai-${page}.woff2")`, {
+      unicodeRange: `U+${page}00-${page}FF`
+    });
+    slices.set(page, face.load().then(font => document.fonts.add(font)).catch(() => {
+      slices.delete(page);
+      throw new Error('正楷补字载入失败，请重试');
+    }));
+  }
+  return slices.get(page);
+}
+
+async function loadMissing({ edition, title = '', author = '', text = '' }) {
+  const missing = new Set();
+  for (const ch of title + author + text) {
+    if (needsKai(ch.codePointAt(0), edition)) missing.add(ch);
+  }
+  if (!missing.size) return;
+  await loadFallback();
+  const pages = new Set();
+  for (const ch of missing) {
+    if (!localKai || localGaps.includes(ch)) pages.add((ch.codePointAt(0) >> 8).toString(16));
+  }
+  await Promise.all([...pages].map(loadSlice));
+}
+
+export async function loadFont(options) {
+  const { edition } = options;
   if (!fonts.has(edition)) {
     const variant = edition === 'trad' ? 'Trad' : 'Simp';
     const face = new FontFace(`writer-${edition}`, `url("fonts/LiuChunlin-AI-XiaoKai-${variant}-PersonalFree.ttf")`);
@@ -15,7 +60,7 @@ export function loadFont(edition) {
     });
     fonts.set(edition, pending);
   }
-  return fonts.get(edition);
+  await Promise.all([fonts.get(edition), loadMissing(options)]);
 }
 
 export function layoutText({ text = '', title = '', author = '', rows: requestedRows, strip = true }) {
@@ -67,11 +112,17 @@ export function drawSheet(canvas, options, image) {
     ctx.stroke();
   }
   ctx.fillStyle = '#1c1a17';
-  ctx.font = `82px "writer-${options.edition}"`;
+  const primary = `82px "writer-${options.edition}"`;
+  ctx.font = primary;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   cols.forEach((chars, i) => chars.forEach((ch, j) => {
-    if (ch) ctx.fillText(ch, width - margin - col * (i + 0.5), margin + row * (j + 0.5));
+    if (!ch) return;
+    // 浏览器自动回退会沿用主字体的基线，显式切换让补字在格内居中。
+    const missing = needsKai(ch.codePointAt(0), options.edition);
+    if (missing) ctx.font = localKai && !localGaps.includes(ch) ? '65px writer-kai' : '66px writer-tw';
+    ctx.fillText(ch, width - margin - col * (i + 0.5), margin + row * (j + 0.5));
+    if (missing) ctx.font = primary;
   }));
   return { rows, cols, hasBody };
 }

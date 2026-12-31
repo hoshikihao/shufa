@@ -13,7 +13,7 @@ async function draw() {
   const contextPromise=captureWorkContext();rendered=null;download.disabled=true;retry.hidden=true;
   status.textContent=`正在载入${edition==='trad'?'繁体':'简体'}字体，首次打开请稍候……`;
   try{
-    const [context,image]=await Promise.all([contextPromise,loadPainting(options.decoration),loadFont(edition)]);
+    const [context,image]=await Promise.all([contextPromise,loadPainting(options.decoration),loadFont(options)]);
     if(current!==revision)return;
     const {hasBody}=drawSheet(canvas,options,image);
     editorContext=context;rendered={options,context,signature:JSON.stringify(options)};
