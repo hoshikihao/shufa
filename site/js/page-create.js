@@ -59,6 +59,8 @@ function onPick(e) {
 }
 
 async function generate() {
+  // 动画与排版同时开始，慢加载不再额外等待。
+  const animation = reducedMotion() ? null : new Promise(resolve => setTimeout(resolve, 1200));
   const contextPromise = captureWorkContext();
   ui.stage = 'loading';
   ui.error = '';
@@ -75,7 +77,7 @@ async function generate() {
     const [image] = await Promise.all([loadPainting(options.decoration), loadFont(options)]);
     const canvas = document.createElement('canvas');
     drawSheet(canvas, options, image);
-    const png = await exportPng(canvas);
+    const [png] = await Promise.all([exportPng(canvas), animation]);
     if (ui.url) URL.revokeObjectURL(ui.url);
     ui.url = URL.createObjectURL(png);
 
@@ -121,11 +123,12 @@ function tick(now) {
   }
   const ctx = fitCanvas(inkLayer, W, H, dpr);
   pond.blank = false;
-  // 成图后迅速淡出水墨，避免遮挡正文
-  let fade = 1;
+  // 成图后水墨先淡去，给墨虾留出转身游走的时间。
+  let fade = 1, shrimpFade = 1;
   if (pond.phase === 'settle') {
-    const k = Math.min(1, (t - pond.t0) / 0.15);
-    fade = 1 - k * k * (3 - 2 * k);
+    const k = Math.min(1, (t - pond.t0) / 0.85);
+    shrimpFade = 1 - k * k * (3 - 2 * k);
+    fade = Math.max(0, 1 - k * 4);
     if (k >= 1) { pond.phase = 'idle'; fitCanvas(inkLayer, W, H, dpr); water.clear(); pond.blank = true; return; }
   }
   // 水面从静到动：第一滴墨落下后，微波慢慢起来
@@ -151,7 +154,7 @@ function tick(now) {
     const g = water.grad(s.x, s.y, t);
     s.rx = -g[0] * 18;
     s.ry = -g[1] * 18;
-    s.alpha = fade;
+    s.alpha = shrimpFade;
     drawShrimp(ctx, s, t);
   }
   drawInk(ctx, dt, t, fade);
@@ -163,7 +166,7 @@ function startPond(t) {
   water.src = [];
   pond.blots = [];
   pond.drops = [];
-  pond.nextDrop = t + 0.1;
+  pond.nextDrop = t;
   pond.first = true;
   if (!pond.shrimp.length) {
     pond.shrimp = Array.from({ length: 2 }, () => {
@@ -172,7 +175,7 @@ function startPond(t) {
       return s;
     });
   }
-  pond.shrimp.forEach((s, i) => { s.mode = 'waiting'; s.delay = 0.7 + i * 0.9 + Math.random() * 0.4; });
+  pond.shrimp.forEach((s, i) => { s.mode = 'waiting'; s.delay = i * 0.3; });
 }
 
 // 写完：不再落墨，墨虾伸直身子朝最近的纸边游走
@@ -281,10 +284,10 @@ function stepShrimp(s, dt, W, H) {
   } else if (s.mode === 'dart') {
     // 伸直身子，游泳足快划，朝最近的纸边游出去
     const off = turnTo(s.ang, Math.atan2(s.ty - s.y, s.tx - s.x));
-    s.ang += clamp(off, -5 * dt, 5 * dt);
+    s.ang += clamp(off, -8 * dt, 8 * dt);
     const sp = 340 * s.L / 60 * Math.max(0.2, Math.cos(off));
-    s.vx += (Math.cos(s.ang) * sp - s.vx) * Math.min(1, 3 * dt);
-    s.vy += (Math.sin(s.ang) * sp - s.vy) * Math.min(1, 3 * dt);
+    s.vx += (Math.cos(s.ang) * sp - s.vx) * Math.min(1, 6 * dt);
+    s.vy += (Math.sin(s.ang) * sp - s.vy) * Math.min(1, 6 * dt);
     drag = 0;
     bendTo = 0.02;
     swim = 10;
