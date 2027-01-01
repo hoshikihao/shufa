@@ -12,6 +12,17 @@ const scrollBtn = document.getElementById('scrollBtn');
 const capOpen = document.getElementById('capOpen');
 const capRolled = document.getElementById('capRolled');
 
+const viewer = document.getElementById('viewer');
+const preview = viewer.querySelector('img');
+for (const button of document.querySelectorAll('#discover button')) {
+  button.addEventListener('click', () => {
+    preview.src = button.querySelector('img').src;
+    preview.alt = button.innerText.replace(/\s+/g, ' ');
+    viewer.showModal();
+  });
+}
+viewer.addEventListener('click', () => viewer.close());
+
 // 首页只读取会话，避免触发本机作品合并。
 window.addEventListener('pageshow', async () => {
   let signedIn = false;
