@@ -1,10 +1,11 @@
 // 自写诗文在本机排版；下载时同时保存可再写的快照，登录后由共用模块同步。
 import { decorationId, typefaceId } from './work-data.js';
-import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations, mountTypefaces } from './calligraphy.js';
+import { loadFont, drawSheet, exportPng, loadPainting, mountPapers, mountDecorations, mountTypefaces } from './calligraphy.js';
 import { saveWork, getWork, getWorkContext, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 const $=id=>document.getElementById(id),canvas=$('sheet'),status=$('status'),download=$('download'),retry=$('retry');
 const value=name=>document.querySelector(`input[name=${name}]:checked`).value;
+mountPapers();
 mountDecorations();
 const showTypeface = mountTypefaces();
 let revision=0,rendered=null,saved=null,exporting=false,editorContext=null;

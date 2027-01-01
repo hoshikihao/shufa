@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星树书房 · 自写诗文</title>
-<meta name="description" content="写下自己的诗文，选一张素笺或乌丝栏，排成小楷并下载。完成后请下载保存。">
+<meta name="description" content="写下自己的诗文，选择纸样与笺饰，排成小楷并下载。完成后请下载保存。">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="css/fonts.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/base.css">
@@ -64,13 +64,7 @@ figcaption { font-size: 13px; letter-spacing: .15em; color: var(--muted); }
           <div></div>
         </details>
       </fieldset>
-      <fieldset>
-        <legend>纸样</legend>
-        <div class="row">
-          <label><input type="radio" name="style" value="clean" checked> 素笺</label>
-          <label><input type="radio" name="style" value="zhalan"> 乌丝栏</label>
-        </div>
-      </fieldset>
+      <fieldset><legend>纸样</legend><div id="papers"></div></fieldset>
       <fieldset><legend>笺饰</legend><div id="decorations"></div></fieldset>
       <label class="field">题目<input id="title" type="text" maxlength="80" value="靜夜思"></label>
       <label class="field">作者<input id="author" type="text" maxlength="40" value="李白"></label>

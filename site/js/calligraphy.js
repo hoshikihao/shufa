@@ -1,5 +1,5 @@
 import { needsKai, localGaps } from './kai-coverage.js';
-import { decorations, decorationId, typefaces, typefaceId } from './work-data.js';
+import { papers, decorations, decorationId, typefaces, typefaceId } from './work-data.js';
 // 选诗与自写共用：本站字体、本机竖排、PNG 导出。
 const fonts = new Map();
 let fallback, localKai = false;
@@ -108,6 +108,31 @@ export function layoutText({ text = '', title = '', author = '', rows: requested
   return { rows, cols, hasBody: total > 0 };
 }
 
+const paperColors = { bamboo: '#dce8d8', peach: '#f5dcd6', antique: '#e7cea3' };
+const rulings = { zhalan: 'rgba(60,42,30,.55)', vermilion: 'rgba(169,46,31,.62)' };
+const paperColor = style => paperColors[style] || '#f6f1e4';
+
+export function applyPaper(element, style) {
+  element.style.setProperty('--sheet', paperColor(style));
+  element.style.setProperty('--ruling', rulings[style] || '');
+  element.classList.toggle('ruled', !!rulings[style]);
+}
+
+export function mountPapers() {
+  const group = document.getElementById('papers');
+  for (const [style, name] of Object.entries(papers)) {
+    const label = document.createElement('label'), radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'style';
+    radio.className = 'sr';
+    radio.value = style;
+    radio.checked = style === 'clean';
+    applyPaper(label, style);
+    label.append(radio, name);
+    group.append(label);
+  }
+}
+
 // 调用方先等待 loadFont，避免把替代字体写进作品。
 export function drawSheet(canvas, options, image) {
   const { rows, cols, hasBody } = layoutText(options);
@@ -121,9 +146,9 @@ export function drawSheet(canvas, options, image) {
   canvas.height = Math.ceil(height * scale);
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  drawPaper(ctx, id, image, width, height, unit);
-  if (options.style === 'zhalan') {
-    ctx.strokeStyle = 'rgba(60,42,30,.55)';
+  drawPaper(ctx, id, image, width, height, unit, paperColor(options.style));
+  if (rulings[options.style]) {
+    ctx.strokeStyle = rulings[options.style];
     ctx.lineWidth = 3;
     ctx.strokeRect(margin, margin - 30, width - margin * 2, height - margin * 2 + 60);
     ctx.beginPath();
@@ -237,7 +262,7 @@ function drawFrame(ctx, id, width, height, unit) {
   }
 }
 
-function drawPainting(ctx, id, image, width, height) {
+function drawPainting(ctx, id, image, width, height, color) {
   const size = Math.min(width, height * 1.04, 1900);
   const plum = id === 'plum', bamboo = id === 'bamboo', mountains = id === 'mountains';
   const w = mountains ? width : size * (plum ? .45 : bamboo ? .33 : .32);
@@ -255,17 +280,17 @@ function drawPainting(ctx, id, image, width, height) {
     : bamboo ? ctx.createLinearGradient(0,h*.4,w,h*.52) : ctx.createLinearGradient(0,h*.75,w,h*.44);
   const stops = mountains ? [[.31,0],[.49,.6],[.63,1]] : plum ? [[.31,0],[.58,.8]]
     : bamboo ? [[.23,0],[.48,.73],[1,.87]] : [[.21,0],[.42,.67],[1,.8]];
-  for (const [offset, alpha] of stops) fade.addColorStop(offset, 'rgba(246,241,228,' + alpha + ')');
+  for (const [offset, alpha] of stops) fade.addColorStop(offset, color + Math.round(alpha * 255).toString(16).padStart(2, '0'));
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, w, h);
 }
 
-function drawPaper(ctx, id, image, width, height, unit) {
+function drawPaper(ctx, id, image, width, height, unit, color = paperColor('clean')) {
   ctx.save();
-  ctx.fillStyle = '#f6f1e4';
+  ctx.fillStyle = color;
   ctx.fillRect(0, 0, width, height);
   if (frames[id]) drawFrame(ctx, id, width, height, unit);
-  else if (id) drawPainting(ctx, id, image, width, height);
+  else if (id) drawPainting(ctx, id, image, width, height, color);
   ctx.restore();
 }
 

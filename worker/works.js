@@ -1,5 +1,5 @@
 import { AccountError } from './auth.js';
-import { workMetadata, fingerprintWork, imageDigest, IMAGE_LIMIT, META_LIMIT } from '../site/js/work-data.js';
+import { papers, workMetadata, fingerprintWork, imageDigest, IMAGE_LIMIT, META_LIMIT } from '../site/js/work-data.js';
 
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9-]{16,80}$/.test(value);
@@ -42,7 +42,7 @@ async function intent(request, env, owner) {
   if (!Number.isSafeInteger(d.size) || d.size < 1 || d.size > IMAGE_LIMIT) fail('图片超过同步限制', 413);
   if (!d.metadata || !['poem','writer'].includes(d.metadata.kind)) fail('作品类型不正确');
   const meta = workMetadata(d.metadata);
-  if (!['trad','simp'].includes(meta.edition) || !['clean','zhalan'].includes(meta.style) || (meta.kind === 'poem' && !meta.poemId) || (meta.kind === 'writer' && (!meta.text.trim() || !Number.isInteger(meta.rows) || meta.rows < 0 || meta.rows > 40))) fail('作品排版参数不正确');
+  if (!['trad','simp'].includes(meta.edition) || !Object.keys(papers).includes(meta.style) || (meta.kind === 'poem' && !meta.poemId) || (meta.kind === 'writer' && (!meta.text.trim() || !Number.isInteger(meta.rows) || meta.rows < 0 || meta.rows > 40))) fail('作品排版参数不正确');
   if (meta.selection && (!Number.isInteger(meta.selection.from) || !Number.isInteger(meta.selection.to) || meta.selection.from < 1 || meta.selection.to < meta.selection.from)) fail('选段参数不正确');
   if (!Number.isSafeInteger(d.createdAt) || d.createdAt < 0) fail('作品时间不正确');
   const metadata = JSON.stringify(meta), fingerprint = await fingerprintWork(meta, d.imageHash);

@@ -1,8 +1,8 @@
 // 生成页：选繁简、纸样，在浏览器排成小楷作品，装成挂轴展示并可下载。
 // 书写中纸面化作一池水，墨滴落下荡开涟漪、墨在水里洇开，墨虾从纸边游过；写完水面平息、墨虾游走，作品显现
 import { loadPoem, selectParagraphs } from './poems.js';
-import { decorationId, typefaceId } from './work-data.js';
-import { loadFont, drawSheet, exportPng, loadPainting, mountDecorations, mountTypefaces } from './calligraphy.js';
+import { papers, decorationId, typefaceId } from './work-data.js';
+import { applyPaper, loadFont, drawSheet, exportPng, loadPainting, mountPapers, mountDecorations, mountTypefaces } from './calligraphy.js';
 import { saveWork, captureWorkContext } from './works.js';
 import { startSync } from './sync.js';
 import { Water, makeShrimp, paddle, glide, flex, drawShrimp, fitCanvas, reducedMotion, clamp, turnTo } from './water.js';
@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const btn = $('generate'), status = $('status'), blank = $('blank'), hint = $('hint'), blob = $('blob');
 const artwork = $('artwork'), artImg = $('artImg'), actions = $('actions'), download = $('download');
 const inkLayer = $('inkLayer');
+mountPapers();
 mountDecorations();
 const showTypeface = mountTypefaces();
 const radios = document.querySelectorAll('input[type=radio]');
@@ -31,13 +32,13 @@ const ui = { stage: 'ready', edition: 'trad', style: 'clean', decoration: '', er
 let poem = null;
 
 function show() {
-  const { stage, edition, style } = ui, zhalan = style === 'zhalan', done = stage === 'done';
-  const editionLabel = edition === 'trad' ? '繁体' : '简体', styleLabel = zhalan ? '乌丝栏' : '素笺';
+  const { stage, edition, style } = ui, done = stage === 'done';
+  const editionLabel = edition === 'trad' ? '繁体' : '简体', styleLabel = papers[style];
   $('caption').textContent = `${poem.a_simp}　${poem.t_simp}　${editionLabel} · ${styleLabel}`;
   artwork.hidden = !done;
   actions.hidden = !done;
   blank.hidden = done;
-  blank.classList.toggle('ruled', zhalan);
+  applyPaper(blank, style);
   hint.textContent = HINTS[stage] || '';
   // 减少动态效果时，书写中用墨晕代替水面动画
   blob.hidden = !(stage === 'loading' && reducedMotion());
@@ -309,7 +310,7 @@ const loop = (now) => { tick(now); requestAnimationFrame(loop); };
 
 const params = new URLSearchParams(location.search), id = params.get('id');
 if (['trad', 'simp'].includes(params.get('edition'))) ui.edition = params.get('edition');
-if (['clean', 'zhalan'].includes(params.get('style'))) ui.style = params.get('style');
+if (Object.keys(papers).includes(params.get('style'))) ui.style = params.get('style');
 ui.typeface = typefaceId(params.get('typeface'));
 ui.decoration = decorationId(params.get('decoration'));
 startSync();

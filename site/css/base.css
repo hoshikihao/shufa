@@ -58,11 +58,15 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* 自写与选诗共用笺饰缩略图 */
+#papers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#papers label { grid-template-columns: auto auto; align-items: center; justify-content: center; min-height: 50px; }
+#papers label::before { content: ''; width: 24px; height: 32px; background: var(--sheet); box-shadow: 0 0 0 1px rgba(80,66,48,.25); }
+#papers .ruled::before { background: repeating-linear-gradient(to left, var(--sheet) 0 5px, var(--ruling) 5px 6px), var(--sheet); }
 #decorations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-#decorations label { display: grid; gap: 5px; padding: 4px 4px 6px; border: 1px solid var(--rule); text-align: center; font-size: 14px; letter-spacing: .15em; cursor: pointer; }
+:is(#papers, #decorations) label { display: grid; gap: 5px; padding: 4px 4px 6px; border: 1px solid var(--rule); text-align: center; font-size: 14px; letter-spacing: .15em; cursor: pointer; }
 #decorations canvas { display: block; width: 100%; height: auto; }
-#decorations label:has(:checked) { border-color: var(--accent); color: var(--accent); }
-#decorations label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+:is(#papers, #decorations) label:has(:checked) { border-color: var(--accent); color: var(--accent); }
+:is(#papers, #decorations) label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* 选诗和自写的全屏字帖 */
 html:has(#viewer[open]) { overflow: hidden; }

@@ -196,3 +196,20 @@ test('同一 PNG 的不同字款分别保存，重复保存同款只保留一份
     assert.deepEqual(page.items.map(item => item.metadata.typeface || '').sort(), ['', 'AI-XiaoKai-Antique']);
   } finally { f.close(); }
 });
+
+test('六款纸样可独立同步并恢复，未知纸样仍拒绝', async () => {
+  const f = await setup();
+  try {
+    const styles = ['clean', 'zhalan', 'vermilion', 'bamboo', 'peach', 'antique'];
+    for (const style of styles) {
+      const draft = f.draft();
+      draft.metadata = { ...draft.metadata, style };
+      await f.save(draft);
+    }
+    const page = await (await f.request('')).json();
+    assert.deepEqual(page.items.map(item => item.metadata.style).sort(), styles.sort());
+    const invalid = f.draft();
+    invalid.metadata = { ...invalid.metadata, style: 'unknown' };
+    assert.equal((await f.request('/intents', 'POST', invalid)).status, 400);
+  } finally { f.close(); }
+});

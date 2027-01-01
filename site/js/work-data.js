@@ -18,6 +18,9 @@ export async function imageDigest(bytes) {
 }
 export const fingerprintWork = (metadata, imageHash) => imageDigest(new TextEncoder().encode(JSON.stringify([1, workMetadata(metadata), imageHash])));
 
+export const papers = { clean: '素笺', zhalan: '乌丝栏', vermilion: '朱丝栏',
+  bamboo: '竹青笺', peach: '桃花笺', antique: '仿古笺' };
+
 export const decorations = { '': '素雅', meander: '回纹', ruyi: '如意', ice: '冰裂',
   plum: '疏梅', bamboo: '竹影', orchid: '兰韵', mountains: '远山' };
 export const decorationId = value => typeof value === 'string' && Object.hasOwn(decorations, value) ? value : '';

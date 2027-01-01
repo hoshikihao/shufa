@@ -1,8 +1,9 @@
+import { papers } from './work-data.js';
 import { listWorks, deleteWork, getWorkContext } from './works.js';
 import { authRequest, sessionCheckFailed, getUser, refreshAccount, signOut, socialLogin } from './auth.js';
 import { startSync, requestSync, getSyncStatus, ensureWorkImage } from './sync.js';
 const $=id=>document.getElementById(id), gallery=$('gallery'),summary=$('summary'),empty=$('empty');
-const LABELS={trad:'繁体',simp:'简体',clean:'素笺',zhalan:'乌丝栏'};
+const LABELS={trad:'繁体',simp:'简体',...papers};
 const when=t=>new Date(t).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const el=(tag,props={},...kids)=>{const node=Object.assign(document.createElement(tag),props);node.append(...kids);return node;};
 let epoch=0,urls=[],mode='login',google=false;
