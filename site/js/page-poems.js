@@ -146,7 +146,13 @@ $('applySelection').addEventListener('click', () => {
 input.value = state.q;
 $('scopeFilter').value = state.scope;
 function updateSearchHint() {
-  $('searchHint').textContent = state.scope === 'author' ? '输入完整作者姓名，统计其作品。' : state.scope === 'body' ? '正文至少输入两个字。' : '单字搜索匹配题目' + (state.scope === 'all' ? '或作者' : '') + '的开头。';
+  const hint = $('searchHint');
+  hint.textContent = {
+    author: '输入完整作者姓名，统计其作品。',
+    body: '正文至少输入两个字。',
+    title: '单字搜索匹配题目的开头。'
+  }[state.scope] || '';
+  hint.hidden = !hint.textContent;
 }
 $('scopeFilter').addEventListener('change', updateSearchHint);
 updateSearchHint();

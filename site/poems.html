@@ -26,11 +26,11 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 .filters { display: flex; gap: 12px; flex-wrap: wrap; }
 .filters label { display: flex; flex: 1 1 140px; flex-direction: column; gap: 8px; font-size: 14px; }
 .filters select { min-width: 0; width: 100%; min-height: 44px; font: inherit; background: transparent; color: var(--ink); border: 1px solid var(--rule); padding: 6px; }
-.selection { border-top: 1px solid var(--rule); padding-top: 16px; }
-.selection p { font-size: 13px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
-.selection input { width: 5em; min-height: 44px; box-sizing: border-box; font: inherit; }
-.selection button { min-height: 44px; font: inherit; background: transparent; border: 1px solid var(--rule); }
-.selection-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.selection p { margin: 12px 0 0; font-size: 13px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
+.selection #selectionHint { margin: 0 0 14px; }
+.selection-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 15px; }
+.selection-fields label { white-space: nowrap; }
+.selection input { width: 4.3em; min-height: 44px; box-sizing: border-box; font: inherit; text-align: center; color: var(--ink); background: #fffdf7; border: 1px solid #a99c87; border-radius: 3px; }
 .selection-preview { white-space: pre-wrap; max-height: 180px; overflow: auto; }
 #toCreate[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .search label { font-size: 14px; letter-spacing: .2em; color: var(--ink-soft); }
@@ -53,11 +53,30 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
 .reader-sources ul { margin: 0; padding-left: 1.5em; }
 .reader-sources a { display: inline-block; padding: 8px 0; color: inherit; }
 .results .empty { margin: 0; padding: 24px 12px; font-size: 15px; letter-spacing: .12em; color: var(--muted); }
-.results .more { align-self: flex-start; margin-top: 12px; background: none; border: none; border-bottom: 1px solid var(--ink); padding: 10px 2px; min-height: 44px; font-size: 15px; letter-spacing: .3em; }
-.custom { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px dashed rgba(35,33,29,.35); text-decoration: none; }
-.custom:hover { border-color: var(--accent); }
-.custom .t { font-size: 15px; letter-spacing: .25em; color: var(--ink-soft); }
-.custom .s { font-size: 13px; letter-spacing: .12em; color: var(--muted); }
+.more, .selection button, #toCreate {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 44px; padding: 0 20px; border: 1px solid currentColor; border-radius: 3px;
+  font-size: 15px; letter-spacing: .18em; text-decoration: none; background: transparent; color: var(--accent);
+}
+.more { align-self: center; margin-top: 14px; min-width: 168px; border-color: #a99c87; color: var(--ink-soft); }
+.more::after, .custom::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.more:disabled { opacity: .55; cursor: progress; }
+.selection button { margin-left: auto; }
+#toCreate { min-height: 50px; padding: 0 28px; font-size: 17px; letter-spacing: .25em; background: var(--accent); color: #fffaf0; border-color: transparent; box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px #ffffff70; }
+#toCreate svg { width: 24px; }
+.custom { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px 16px; padding: 18px 22px; border: 1px solid #c4ab91; border-radius: 3px; background: #faf5e9; color: var(--accent); text-decoration: none; }
+.custom svg { grid-row: 1 / 3; width: 36px; }
+.custom .t { font-size: 17px; letter-spacing: .2em; }
+.custom .s { grid-column: 2; font-size: 13px; letter-spacing: .06em; color: var(--muted); }
+.custom::after { grid-area: 1 / 3 / 3; transform: rotate(-45deg); }
+.more:enabled:hover, .custom:hover, .selection button:hover { border-color: var(--accent); color: var(--accent); background: #f6e6d9; }
+#toCreate[href]:hover { background: #87281f; box-shadow: inset 0 0 0 3px #87281f, inset 0 0 0 4px #ffffff90; }
+:is(.more, .custom, .selection input, .selection button, #toCreate):focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+@media (max-width: 560px) {
+  .selection-fields { justify-content: space-between; }
+  .selection button, #toCreate { width: 100%; box-sizing: border-box; }
+  .custom { padding: 16px; column-gap: 12px; }
+}
 
 .reader { flex: 1 1 440px; min-width: 0; box-sizing: border-box; padding: 44px clamp(20px, 4vw, 48px) 40px; background: #f8f4ea; box-shadow: 0 18px 40px rgba(35,33,29,.10), 0 0 0 1px rgba(80,66,48,.12); display: flex; flex-direction: column; gap: 32px; scroll-margin-top: 16px; }
 .reader .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
@@ -97,7 +116,7 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
         <form class="search" id="searchForm">
           <label for="poemSearch">搜索</label>
           <input id="poemSearch" type="search" placeholder="诗题、作者或名句" enterkeyhint="search" autocomplete="off" aria-describedby="searchHint">
-          <p class="search-hint" id="searchHint"></p>
+          <p class="search-hint" id="searchHint" hidden></p>
           <button class="search-submit" id="searchSubmit" type="submit">查找</button>
         </form>
         <div class="filters" id="corpusFilters">
@@ -114,8 +133,12 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
         </div>
 
         <a class="custom" href="writer.html">
+          <svg viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
+            <path d="M13 22 33 3c2-2 5 1 3 3L18 27zM11 24l5 5C15 36 6 33 2 37c4-5 2-11 9-13Z"/>
+            <path d="M15 36q9-5 22-3-11 0-22 3Z"/>
+          </svg>
           <span class="t">自写一篇</span>
-          <span class="s">写下自己的文字，排成一幅小楷 →</span>
+          <span class="s">写下自己的文字，排成一幅小楷</span>
         </a>
       </section>
 
@@ -144,7 +167,9 @@ main { position: relative; max-width: 1180px; margin: 0 auto; padding: 56px 0 11
         </details>
         <div class="foot">
           <p id="readerHint">下一步选择繁简与格式</p>
-          <a class="btn-line" id="toCreate" href="create.html">写成小楷</a>
+          <a id="toCreate" href="create.html">写成小楷
+            <svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M0 7h22m-6-6 6 6-6 6"/></svg>
+          </a>
         </div>
       </article>
     </div>
